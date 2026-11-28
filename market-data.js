@@ -81,11 +81,10 @@ export function pageUrl(stall) {
  */
 export function stallFacts() {
   return STALLS.map((s) => ({
-    id: s.id, number: s.number, name: s.name, nameZh: s.nameZh, pinyin: s.pinyin,
+    id: s.id, number: s.number, name: s.name, nameZh: s.nameZh,
     category: s.category, highlights: s.highlights, priceRange: s.priceRange,
     vegetarian: s.vegetarian, hours: s.hours,
     hasAssistant: !!s.folder,
-    agentNetwork: networkUrl(s),
     page: pageUrl(s),
   }));
 }

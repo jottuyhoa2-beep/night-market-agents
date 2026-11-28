@@ -5,7 +5,7 @@ import { MARKET, stallFacts } from "../market-data.js";
 export function registerActions(actions) {
   actions.register({
     name: "get_market_state",
-    description: "Read the market (name, hours, walking order, tips) and every stall (number, names, category, highlights, price range, vegetarian note, hours, whether it has its own assistant, its agent network and page links). Changes nothing.",
+    description: "Read the market (name, hours, walking order, tips) and every stall (number, names, category, highlights, price range, vegetarian note, hours, whether it has its own assistant, its page link). Changes nothing.",
     effect: "read",
     availability: "bridge",
     callerOrigins: ["*"],

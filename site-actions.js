@@ -8,7 +8,7 @@ const STALL_IDS = STALLS.map((s) => s.id);
 export function registerActions(actions) {
   actions.register({
     name: "get_market_state",
-    description: "Read the market (name, hours, walking order, tips), the time in Taipei, every stall (number, names, category, highlights, price range, vegetarian note, hours, whether it has its own assistant, its agent network and page links) and the visitor's crawl with its version and estimated total. Changes nothing. Call it at the start of each turn that needs any of these.",
+    description: "Read the market (name, hours, walking order, tips), the time in Taipei, every stall (number, names, category, highlights, price range, vegetarian note, hours, whether it has its own assistant, its page link) and the visitor's crawl with its version and estimated total. Changes nothing. Call it at the start of each turn that needs any of these.",
     effect: "read",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     execute: () => Guide.page.getState(),
