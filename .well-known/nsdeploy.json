@@ -1,0 +1,17 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "lantern_lane_guide",
+      "front_man": "lantern_lane_guide",
+      "aliases": [
+        "lantern_lane_guide"
+      ],
+      "url": "lantern_lane_guide"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

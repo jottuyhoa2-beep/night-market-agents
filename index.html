@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Lantern Lane: an agentic Taiwanese night market. Each food stall publishes its own AI agent; the guide asks them in any language and writes your order in Chinese.">
+    <title>Lantern Lane · Agentic Night Market</title>
+    <link rel="icon" href="stalls/common/lantern.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="guide.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="lanterns" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <p class="eyebrow">An open agentic web demo · Taiwan</p>
+      <h1>Lantern Lane <span lang="zh-Hant-TW">燈籠巷夜市</span></h1>
+      <p class="lede">Every stall here publishes its own AI agent. Ask the guide in any language: it asks the stalls, checks your diet and budget, and writes your order in Chinese for the vendor.</p>
+      <p class="hero-links"><a class="cta" href="#assistant">Ask the guide</a> <a href="#how">How it works</a></p>
+    </header>
+    <main>
+      <p class="demo-note">Lantern Lane is a made-up market. The dishes are real Taiwanese street food; stalls, prices and recipes are examples. Nothing here takes orders or payment.</p>
+
+      <section aria-labelledby="map-heading">
+        <h2 id="map-heading">The lane <small id="taipei-time"></small></h2>
+        <p>Lantern gate → temple. Glowing stalls have their own assistant.</p>
+        <nav id="market-map" class="market-map" aria-label="Stall map"></nav>
+      </section>
+
+      <div class="layout">
+        <section aria-labelledby="stalls-heading">
+          <h2 id="stalls-heading">Stalls</h2>
+          <div id="stall-cards" class="stall-cards"></div>
+        </section>
+        <aside class="crawl" aria-labelledby="crawl-heading">
+          <h2 id="crawl-heading">My food crawl</h2>
+          <p id="crawl-empty">Empty. Add stalls yourself, or ask the guide to plan one.</p>
+          <ol id="crawl-stops" class="crawl-stops"></ol>
+          <p id="crawl-total" class="crawl-total" role="status"></p>
+        </aside>
+      </div>
+
+      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask the Lantern Lane guide</h2>
+        <p>The guide asks each stall's own assistant, on that stall's own website, after you allow it on a card. Orders in Chinese are written by the stall's code, not invented by the AI.</p>
+        <p class="assistant-note">Your messages and the market data go to the AI provider shown under ⚙ AI model settings. By default that is a free public model that needs no key; you can switch to your own provider and key, which stays in your browser and is never sent to the stalls.</p>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <details class="assistant-settings"><summary>⚙ AI model settings</summary><div data-ns-slot="settings"></div></details>
+        </div>
+      </section>
+
+      <section id="how" aria-labelledby="how-heading">
+        <h2 id="how-heading">How it works</h2>
+        <ol class="how">
+          <li><b>Each stall is its own agentic website.</b> It publishes an <code>agent-manifest.json</code> and a data-only network file on its own origin, plus two read actions other sites may call: its menu and an order-phrase builder.</li>
+          <li><b>The guide is a second website.</b> Its agent lists the stall networks as tools. When it needs a menu, you see a consent card naming the stall; only then does your browser load that stall's network and run it locally.</li>
+          <li><b>Code decides, the model explains.</b> Chinese order lines, prices and totals come from the stalls' own code and data, so a vendor never reads AI-made Chinese.</li>
+          <li><b>Your key, your browser.</b> A free default model needs no key. If you add your own, the stalls never see it.</li>
+          <li><b>Any vendor can join.</b> A stall is one folder of static files: copy one, edit <code>stall-data.js</code>, host it anywhere.</li>
+        </ol>
+        <p>Agent networks: <a href="lantern_lane_guide.network.json">guide</a> · stalls listed above. Source: <a href="https://github.com/jottuyhoa2-beep/night-market-agents">GitHub</a>.</p>
+      </section>
+    </main>
+    <footer>Lantern Lane · an Open Agentic Web demo · stalls run on <a href="https://github.com/cognizant-ai-labs/agentic-web">the open agentic web spec</a></footer>
+  </body>
+</html>

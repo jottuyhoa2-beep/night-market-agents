@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "lantern_lane_guide",
+  "front_man": "lantern_lane_guide",
+  "available": false,
+  "reason": "This is a static bundle; a public MCP facade requires an application host."
+}

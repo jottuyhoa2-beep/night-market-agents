@@ -1,0 +1,84 @@
+{
+  "brand": "Lantern Lane Guide",
+  "networks": [
+    {
+      "name": "lantern_lane_guide",
+      "front_man": "lantern_lane_guide",
+      "hocon": "./lantern_lane_guide.network.json",
+      "description": "Plan a food crawl at Lantern Lane Night Market in any language: the guide asks each stall’s own assistant about dishes, diets, allergens and prices, and writes your orders in Chinese.",
+      "tags": [
+        "agentified-website",
+        "night-market",
+        "taiwan",
+        "food",
+        "travel"
+      ],
+      "sample_queries": [
+        "I am vegetarian and have NT$250. Plan me a crawl.",
+        "Which stalls have something vegan, and what exactly?",
+        "Ask the stinky tofu stall if their fried tofu is okay without garlic.",
+        "Add a half-sugar pearl milk tea to my crawl, written in Chinese for the vendor.",
+        "Can you book me a table or pay for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://text.pollinations.ai/openai",
+    "mock": false,
+    "publisher_funded": true,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://raw.githack.com"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls the stall sites in allowed_peers after the visitor agrees, plus page-local actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "lantern_lane_guide",
+    "front_man": "lantern_lane_guide",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#b91c1c"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "lantern_lane_guide",
+        "front_man": "lantern_lane_guide",
+        "aliases": [
+          "lantern_lane_guide"
+        ],
+        "url": "lantern_lane_guide"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_market_state",
+      "add_crawl_stop",
+      "remove_crawl_stop"
+    ]
+  }
+}
