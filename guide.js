@@ -117,7 +117,7 @@ export class Guide {
       card.querySelector("b").textContent = s.number;
       card.querySelector(".cat").textContent = s.category;
       card.querySelector("h3").textContent = s.name;
-      card.querySelector(".zh").textContent = `${s.nameZh} · ${s.pinyin}`;
+      card.querySelector(".zh").textContent = `${s.nameZh} · ${STALLS.find((x) => x.id === s.id).pinyin}`;
       card.querySelector(".hl").textContent = s.highlights;
       card.querySelector(".pr").textContent = s.priceRange;
       card.querySelector(".veg").textContent = s.vegetarian;
