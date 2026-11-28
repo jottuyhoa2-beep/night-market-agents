@@ -1,0 +1,275 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
+  storage:
+    entities:
+      - name: promise
+        attributes:
+          id: { type: string }
+          issueId: { type: string }
+          issueKey: { type: string }
+          projectKey: { type: string }
+          summary: { type: string }
+          commentId: { type: string }
+          authorId: { type: string }
+          ownerId: { type: string }
+          sentence: { type: string }
+          when: { type: string }
+          dueAt: { type: integer }
+          createdAt: { type: integer }
+          updatedAt: { type: integer }
+          confidence: { type: string }
+          hedged: { type: boolean }
+          status: { type: string }
+          reminded: { type: boolean }
+          autoSettled: { type: boolean }
+          missed: { type: boolean }
+          supersededBy: { type: string }
+          renegotiatedFrom: { type: string }
+          history: { type: any }
+        indexes:
+          - name: by-issue
+            partition: [issueId]
+            range: [createdAt]
+          - name: by-project-due
+            partition: [projectKey]
+            range: [dueAt]
+          - name: by-owner-due
+            partition: [ownerId]
+            range: [dueAt]
+          - name: by-status-due
+            partition: [status]
+            range: [dueAt]
+
+modules:
+  jira:issuePanel:
+    - key: kept-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: Promises
+      icon: resource:assets;icon.svg
+
+  jira:projectPage:
+    - key: kept-project-page
+      resource: project-page
+      resolver:
+        function: resolver
+      render: native
+      title: Promise board
+      icon: resource:assets;icon.svg
+
+  trigger:
+    - key: kept-on-comment
+      function: on-comment
+      events:
+        - avi:jira:commented:issue
+    - key: kept-on-issue-updated
+      function: on-issue-updated
+      events:
+        - avi:jira:updated:issue
+    - key: kept-on-comment-deleted
+      function: on-comment-deleted
+      events:
+        - avi:jira:deleted:comment
+
+  scheduledTrigger:
+    - key: kept-hourly-sweep
+      function: on-schedule
+      interval: hour
+
+  rovo:agent:
+    - key: promise-keeper
+      name: Promise Keeper
+      description: Tracks the promises your team makes in Jira comments, warns before they slip and helps people renegotiate early.
+      icon: resource:assets;icon.svg
+      prompt: resource:prompts;agent.txt
+      conversationStarters:
+        - Which promises in this project are late or due soon?
+        - What did I promise this week?
+        - How reliable is our team at keeping promises?
+        - Move my promise on this issue to next Tuesday
+      actions:
+        - kept-project-health
+        - kept-list-promises
+        - kept-renegotiate
+        - kept-settle
+        - kept-record-promise
+        - kept-scan-project
+
+  rovo:mcp:
+    - key: kept-mcp
+      name: Kept promises
+      tools:
+        - kept-project-health
+        - kept-list-promises
+        - kept-renegotiate
+        - kept-settle
+        - kept-record-promise
+        - kept-scan-project
+
+  action:
+    - key: kept-project-health
+      name: Get promise health
+      function: action-project-health
+      actionVerb: GET
+      description: Reliability score, late promises, promises due in 48 hours, hedged promises and overloaded people for one Jira project.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key such as SHOP. Leave empty to use the current project.
+    - key: kept-list-promises
+      name: List promises
+      function: action-list-promises
+      actionVerb: GET
+      description: List promises made in Jira comments, filtered by project, issue, owner ("me"), status and due window.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key. Leave empty to use the current project.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Only promises on this issue, e.g. SHOP-12.
+        owner:
+          title: Owner
+          type: string
+          required: false
+          description: Use "me" for the current user's own promises.
+        ownerAccountId:
+          title: Owner account ID
+          type: string
+          required: false
+          description: Atlassian account ID of the person who made the promises.
+        status:
+          title: Status
+          type: string
+          required: false
+          description: "active (default: open or late), open, late, kept, kept_late, renegotiated, released or all."
+        dueWithinDays:
+          title: Due within days
+          type: integer
+          required: false
+          description: Only promises due within this many days from now.
+    - key: kept-renegotiate
+      name: Renegotiate a promise
+      function: action-renegotiate
+      actionVerb: UPDATE
+      description: Move the due date of the current user's own promise and post a short note on the issue. Use promiseId from list promises.
+      inputs:
+        promiseId:
+          title: Promise ID
+          type: string
+          required: true
+          description: The id field of a promise returned by list promises.
+        newDueDate:
+          title: New due date
+          type: string
+          required: true
+          description: New date in plain words or ISO, e.g. "next Tuesday", "Dec 18", "2026-12-18".
+        reason:
+          title: Reason
+          type: string
+          required: false
+          description: Short reason shown to the team.
+    - key: kept-settle
+      name: Settle a promise
+      function: action-settle
+      actionVerb: UPDATE
+      description: Mark the current user's own promise as kept, or release it when it no longer applies.
+      inputs:
+        promiseId:
+          title: Promise ID
+          type: string
+          required: true
+          description: The id field of a promise returned by list promises.
+        outcome:
+          title: Outcome
+          type: string
+          required: true
+          description: kept or released.
+        note:
+          title: Note
+          type: string
+          required: false
+          description: Optional note.
+    - key: kept-record-promise
+      name: Record a promise
+      function: action-record-promise
+      actionVerb: CREATE
+      description: Record a promise the current user makes in chat about a Jira issue, e.g. "I'll review SHOP-12 by Thursday".
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue the promise is about.
+        promise:
+          title: Promise
+          type: string
+          required: true
+          description: The promise in the user's words, including the date, e.g. "I'll review it by Thursday".
+    - key: kept-scan-project
+      name: Scan project for promises
+      function: action-scan-project
+      actionVerb: TRIGGER
+      description: Scan recent comments in a Jira project and record the promises found. Use once after install or when asked to rescan.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key. Leave empty to use the current project.
+        days:
+          title: Days back
+          type: integer
+          required: false
+          description: How many days of activity to scan (default 60).
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: on-comment
+      handler: index.onComment
+    - key: on-issue-updated
+      handler: index.onIssueUpdated
+    - key: on-comment-deleted
+      handler: index.onCommentDeleted
+    - key: on-schedule
+      handler: index.onSchedule
+    - key: action-project-health
+      handler: index.actionProjectHealth
+    - key: action-list-promises
+      handler: index.actionListPromises
+    - key: action-renegotiate
+      handler: index.actionRenegotiate
+    - key: action-settle
+      handler: index.actionSettle
+    - key: action-record-promise
+      handler: index.actionRecordPromise
+    - key: action-scan-project
+      handler: index.actionScanProject
+
+resources:
+  - key: issue-panel
+    path: src/frontend/issuePanel.jsx
+  - key: project-page
+    path: src/frontend/projectPage.jsx
+  - key: assets
+    path: static
+  - key: prompts
+    path: prompts
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
