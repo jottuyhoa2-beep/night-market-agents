@@ -11,7 +11,7 @@ Lantern Lane is a made-up market. The dishes are real Taiwanese street food; sta
 
 ## What it does
 
-- **Stall sites** (one origin): Ah-Ming Pepper Buns, Lin Family Stinky Tofu and Pearl Corner tea. Each has a menu page,
+- **Stall sites** (their own origin, [lantern-lane-market.github.io](https://lantern-lane-market.github.io/), [source](https://github.com/lantern-lane-market/lantern-lane-market.github.io)): Ah-Ming Pepper Buns, Lin Family Stinky Tofu and Pearl Corner tea. Each has a menu page,
   an `agent-manifest.json`, a data-only `.network.json` and an action bridge that shares two reads with every site:
   - `get_stall_menu`: dishes, prices, ingredients, allergens and Taiwan's vegetarian labels (全素, 蛋奶素, 五辛素).
   - `build_order_phrase`: the exact sentence to order, in Traditional Chinese with pinyin and the total. The stall's
@@ -31,16 +31,16 @@ Lantern Lane is a made-up market. The dishes are real Taiwanese street food; sta
 | Site | Network URL |
 | --- | --- |
 | Guide | `https://jottuyhoa2-beep.github.io/night-market-agents/lantern_lane_guide` |
-| Stall 1 | `https://raw.githack.com/jottuyhoa2-beep/night-market-agents/main/stalls/pepper-bun/ah_ming_pepper_buns` |
-| Stall 3 | `https://raw.githack.com/jottuyhoa2-beep/night-market-agents/main/stalls/stinky-tofu/lin_family_stinky_tofu` |
-| Stall 5 | `https://raw.githack.com/jottuyhoa2-beep/night-market-agents/main/stalls/pearl-corner/pearl_corner_tea` |
+| Stall 1 | `https://lantern-lane-market.github.io/pepper-bun/ah_ming_pepper_buns` |
+| Stall 3 | `https://lantern-lane-market.github.io/stinky-tofu/lin_family_stinky_tofu` |
+| Stall 5 | `https://lantern-lane-market.github.io/pearl-corner/pearl_corner_tea` |
 
 The stall networks are callable by any agentic website: list one of the URLs above in an agent's `tools` and its
 origin in `allowed_peers`.
 
 ## Add your own stall
 
-1. Copy `stalls/pearl-corner/` to a new folder.
+1. In the [stalls repository](https://github.com/lantern-lane-market/lantern-lane-market.github.io), copy `pearl-corner/` to a new folder.
 2. Edit `stall-data.js`: names, dishes, prices, diet labels, allergens and order options (with Chinese and pinyin).
 3. Rebuild the network: `node SKILL_DIR/scripts/build_network.mjs <network>.hocon --manifest agent-manifest.json`
    (`SKILL_DIR` is `skills/agentify-website` in the agentic-web repository).
@@ -50,7 +50,6 @@ origin in `allowed_peers`.
 
 ```shell
 node SKILL_DIR/scripts/build_network.mjs lantern_lane_guide.hocon --manifest agent-manifest.json --check
-node SKILL_DIR/scripts/build_network.mjs stalls/pearl-corner/pearl_corner_tea.hocon --manifest stalls/pearl-corner/agent-manifest.json --check
 node SKILL_DIR/scripts/serve_site.mjs . --port 8080
 ```
 

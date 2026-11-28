@@ -1,7 +1,7 @@
 // Lantern Lane Night Market: a made-up market for this demo. The dishes are real
 // Taiwanese street food. Stalls with an agent network publish their own menus; the
 // guide knows only what is on this page.
-export const STALL_BASE = "https://raw.githack.com/jottuyhoa2-beep/night-market-agents/main/stalls/";
+export const STALL_BASE = "https://lantern-lane-market.github.io/";
 
 export const MARKET = {
   name: "Lantern Lane Night Market",

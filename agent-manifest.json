@@ -29,7 +29,7 @@
     "byok_router": "https://openrouter.ai/api/v1"
   },
   "allowed_peers": [
-    "https://raw.githack.com"
+    "https://lantern-lane-market.github.io"
   ],
   "peer_policy": {
     "mode": "closed",
