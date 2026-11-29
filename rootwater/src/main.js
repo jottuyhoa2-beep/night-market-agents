@@ -1,0 +1,398 @@
+import * as THREE from 'three';
+import './style.css';
+import '@fontsource/cormorant-garamond/500.css';
+import '@fontsource/cormorant-garamond/600.css';
+import '@fontsource/alegreya-sans/400.css';
+import '@fontsource/alegreya-sans/700.css';
+import { createWorld, VS } from './world.js';
+import { Board } from './board.js';
+import { Sound } from './audio.js';
+import { ICONS, STAR } from './icons.js';
+import { newGame, endSeason, canBuild, build, previewDamage, summary, TOOLS, COST, W, H, idx, isWet, year, SEASONS } from './core/sim.js';
+
+const $ = (s) => document.querySelector(s);
+document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = ICONS[el.dataset.icon]));
+
+const world = createWorld($('#c'));
+const board = new Board(world);
+const sound = new Sound();
+
+let g = newGame(Math.floor(Math.random() * 1e6));
+board.sync(g);
+let mode = 'title'; // title | play | busy | report | ending
+let tool = 'mangrove';
+let hover = null;
+let riskOn = false;
+let lastReport = null;
+
+const TOOL_ORDER = ['mangrove', 'oyster', 'rice', 'pond', 'dike', 'hall', 'restore'];
+
+// ---------- camera ----------
+const cam = { yaw: 0.0, tyaw: 0.0, dist: 17, tdist: 17, pitch: 0.82, tpitch: 0.82, orbit: true, target: new THREE.Vector3(0, 0, -0.8) };
+
+// ---------- tips for the first seasons ----------
+const TIPS = [
+  '<b>The dry season.</b> Waves come from the sea in the south. Plant <b>mangrove seedlings</b> on the brown mud near the waterline: they take three seasons to grow into a forest.',
+  '<b>The first monsoon is coming.</b> Press <b>F</b> to see where the storm surge would reach. Red marks homes and fields that would flood.',
+  'Grown mangroves spread on their own and catch silt, so the mud rises with the sea. <b>Oyster reefs</b> in shallow water calm waves in front of them.',
+  'Homes cost upkeep each season. <b>Rice</b> on high ground earns steadily. <b>Shrimp ponds</b> earn fast, but they sink the land and fall sick.',
+  'When hope is high and you have savings, new families arrive. A <b>community house</b> keeps hope rising.',
+];
+
+function startGame() {
+  sound.start();
+  g = newGame(Math.floor(Math.random() * 1e6));
+  board.sync(g);
+  board.ambient(g);
+  mode = 'play';
+  cam.orbit = false;
+  cam.tyaw = 0;
+  cam.tpitch = 0.86;
+  cam.tdist = 17.5;
+  hideScreens();
+  $('#hud').classList.remove('hidden');
+  setRisk(false);
+  updateHUD();
+  renderToolbar();
+  world.setLook('dry');
+  sound.weather('dry');
+}
+
+function updateHUD() {
+  const sm = summary(g);
+  $('#t-season').textContent = isWet(g) ? 'Wet season · monsoon' : 'Dry season';
+  $('#t-year').textContent = `Year ${year(g)} of ${SEASONS / 2}`;
+  $('#t-money').textContent = g.money;
+  $('#t-money').style.color = g.money < 0 ? '#ff9b85' : '';
+  $('#t-hope').style.width = g.hope + '%';
+  $('#t-homes').textContent = sm.houses;
+  $('#t-forest').textContent = sm.mature;
+  $('#t-sea').textContent = '+' + g.sea.toFixed(2) + ' m';
+  const fc = g.forecast;
+  if (fc) {
+    const pd = previewDamage(g, fc.surge);
+    $('#fc-title').textContent = fc.kind === 'storm' ? 'A monsoon storm is coming' : 'A king tide is coming';
+    $('#fc-title').className = 'fc-title' + (fc.kind === 'storm' ? ' storm' : '');
+    const harm = pd.houses ? `<b>${pd.houses} home${pd.houses > 1 ? 's' : ''}</b> would flood` : 'No homes would flood';
+    $('#fc-body').innerHTML = `Surge about <b>${fc.surge.toFixed(1)} m</b>, chance ${Math.round(fc.chance * 100)}%.<br>${harm}${pd.rice ? `, and ${pd.rice} rice field${pd.rice > 1 ? 's' : ''}` : ''}.`;
+    if (riskOn) board.showRisk(pd);
+  }
+  const tip = TIPS[g.season];
+  $('#tip').innerHTML = tip || '';
+  $('#tip').classList.toggle('hidden', !tip);
+}
+
+function renderToolbar() {
+  const tb = $('#toolbar');
+  tb.innerHTML = '';
+  TOOL_ORDER.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.className = 'tool' + (tool === t ? ' sel' : '') + (g.money < COST[t] ? ' poor' : '');
+    b.innerHTML = `<span class="k">${i + 1}</span>${ICONS[t]}${TOOLS[t].name}<span class="cost">${COST[t]}</span>`;
+    b.title = TOOLS[t].help;
+    b.onclick = () => { tool = t; renderToolbar(); refreshHover(); };
+    tb.appendChild(b);
+  });
+}
+
+function setRisk(on) {
+  riskOn = on;
+  $('#btn-risk').classList.toggle('on', on);
+  board.showRisk(on && g.forecast ? previewDamage(g, g.forecast.surge) : null);
+}
+
+// ---------- describing a cell ----------
+const KIND = { none: 'Open ground', house: 'Stilt house', rice: 'Rice field', pond: 'Shrimp pond', dike: 'Concrete dike', oyster: 'Oyster reef', mangrove: 'Mangroves', hall: 'Community house' };
+function describe(x, z) {
+  const c = g.cells[idx(x, z)];
+  const d = c.e - g.sea;
+  let name = KIND[c.k];
+  if (c.k === 'none') name = c.river ? 'River channel' : d < -0.3 ? 'Open water' : d < 0.4 ? 'Mudflat' : 'Dry land';
+  if (c.k === 'mangrove') name = ['Mangrove seedlings', 'Young mangroves', 'Growing mangroves', 'Mangrove forest'][c.s];
+  let extra = d >= 0 ? `${d.toFixed(2)} m above the sea` : `${(-d).toFixed(2)} m under water`;
+  if (c.salt) extra += ' · salted by the sea';
+  if (c.sick) extra += ' · sick';
+  if (c.k === 'house' && c.dmg) extra += ' · damaged';
+  if (c.k === 'dike') extra += ` · top ${(c.e + c.h - g.sea).toFixed(1)} m above the sea`;
+  return `<b>${name}</b><br>${extra}`;
+}
+
+function refreshHover() {
+  const el = $('#hover');
+  if (!hover || mode !== 'play') { el.classList.add('hidden'); board.setSelection(null); return; }
+  const why = canBuild(g, tool, hover.x, hover.z);
+  board.setSelection(hover, !why);
+  el.innerHTML = describe(hover.x, hover.z) + `<br>${why ? `<span class="bad">${TOOLS[tool].name}: ${why}</span>` : `<span class="ok">Click: ${TOOLS[tool].name} for ${COST[tool]}</span>`}`;
+  el.classList.remove('hidden');
+}
+
+// ---------- the turn ----------
+function place(cell) {
+  if (mode !== 'play' || !cell) return;
+  const why = build(g, tool, cell.x, cell.z);
+  if (why) { sound.nope(); return; }
+  if (tool === 'mangrove') sound.plant(); else sound.build();
+  board.sync(g, { animate: true });
+  updateHUD();
+  renderToolbar();
+  refreshHover();
+}
+
+async function nextSeason() {
+  if (mode !== 'play') return;
+  mode = 'busy';
+  $('#btn-end').disabled = true;
+  setRisk(false);
+  board.setSelection(null);
+  $('#hover').classList.add('hidden');
+  const wasWet = isWet(g);
+  const rep = endSeason(g);
+  lastReport = rep;
+  if (rep.storm) {
+    const strong = rep.storm.kind === 'storm';
+    world.setLook(strong ? 'storm' : wasWet ? 'wet' : 'dry');
+    sound.weather(strong ? 'storm' : 'wet');
+    rain.visible = strong;
+    await wait(strong ? 1400 : 300);
+    if (strong) { flash(); sound.thunder(); }
+    sound.wave();
+    await animateSurge(rep.storm, strong ? 5200 : 3800);
+    rain.visible = false;
+  } else {
+    await wait(600);
+  }
+  board.setSurge(new Float32Array(W * H));
+  board.sync(g, { animate: true });
+  board.ambient(g);
+  world.setLook(isWet(g) ? 'wet' : 'dry');
+  sound.weather(isWet(g) ? 'wet' : 'dry');
+  if (rep.housesLost) sound.sad(); else if (rep.income > 0) sound.coin();
+  showReport(rep, wasWet);
+}
+
+function animateSurge(st, dur) {
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const arr = new Float32Array(W * H);
+    const step = () => {
+      const t = (performance.now() - start) / dur;
+      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+        const i = idx(x, z);
+        const arrive = ((H - 1 - z) / H) * 0.35;
+        const rise = smooth((t - arrive) / 0.18);
+        const fall = 1 - smooth((t - 0.72) / 0.25);
+        arr[i] = st.surge * st.E[i] * rise * fall;
+      }
+      board.setSurge(arr);
+      world.look.storm = Math.sin(Math.min(1, t) * Math.PI);
+      if (t < 1) requestAnimationFrame(step);
+      else { world.look.storm = 0; resolve(); }
+    };
+    step();
+  });
+}
+const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function showReport(rep, wasWet) {
+  mode = 'report';
+  const y = Math.ceil(g.season / 2);
+  let title = wasWet ? `The monsoon of year ${y} has passed` : `The dry season of year ${y} has passed`;
+  let sub;
+  if (rep.storm && rep.storm.kind === 'storm') sub = `A storm surge of ${rep.storm.surge.toFixed(1)} m rolled in from the sea.`;
+  else if (rep.storm) sub = `A king tide of ${rep.storm.surge.toFixed(1)} m washed over the low ground.`;
+  else sub = wasWet ? 'The storm turned away this year. The village breathed.' : 'The tides stayed gentle.';
+  $('#r-title').textContent = title;
+  $('#r-sub').textContent = sub;
+  const lines = rep.lines.map(([n, v]) => `<div class="line"><span>${n}</span><span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : ''}${v}</span></div>`).join('');
+  $('#r-lines').innerHTML = lines + `<div class="line total"><span>This season</span><span class="${rep.income >= 0 ? 'pos' : 'neg'}">${rep.income >= 0 ? '+' : ''}${rep.income}</span></div>`;
+  const ev = [];
+  if (rep.housesLost) ev.push(`<p style="color:#ff9b85">${rep.housesLost} home${rep.housesLost > 1 ? 's were' : ' was'} washed away. The family moved to the city.</p>`);
+  else if (rep.housesHit) ev.push(`<p style="color:#ffc08a">${rep.housesHit} home${rep.housesHit > 1 ? 's were' : ' was'} flooded and damaged.</p>`);
+  else if (rep.storm && rep.storm.kind === 'storm') ev.push('<p style="color:#a8d67a">Every home stayed dry.</p>');
+  if (rep.grown) ev.push(`<p>${rep.grown} mangrove stand${rep.grown > 1 ? 's' : ''} grew taller.</p>`);
+  if (rep.spread) ev.push(`<p>The forest seeded ${rep.spread} new patch${rep.spread > 1 ? 'es' : ''} by itself.</p>`);
+  if (rep.died) ev.push(`<p>${rep.died} young stand${rep.died > 1 ? 's were' : ' was'} lost to the water.</p>`);
+  for (const e of new Set(rep.events)) ev.push(`<p>${e}</p>`);
+  ev.push(`<p>Hope ${rep.hope >= 0 ? 'rose' : 'fell'} by ${Math.abs(rep.hope)}. The sea is now ${g.sea.toFixed(2)} m higher than when you began.</p>`);
+  $('#r-events').innerHTML = ev.join('');
+  $('#btn-next').textContent = g.over ? 'See how it ended' : 'Next season';
+  $('#report').classList.remove('hidden');
+  updateHUD();
+}
+
+function afterReport() {
+  $('#report').classList.add('hidden');
+  if (g.over) { showEnding(); return; }
+  mode = 'play';
+  $('#btn-end').disabled = false;
+  updateHUD();
+  renderToolbar();
+}
+
+function showEnding() {
+  mode = 'ending';
+  $('#hud').classList.add('hidden');
+  const sm = summary(g);
+  let stars = 0;
+  let title, letter;
+  if (g.over === 'survived') {
+    stars = sm.score >= 300 ? 3 : sm.score >= 200 ? 2 : 1;
+    title = stars === 3 ? 'The village has roots' : stars === 2 ? 'The village held on' : 'The village survived';
+    letter = sm.mature >= 25
+      ? `Twelve years ago the sea came to our doors. Now the forest stands between us, the storks are back, and the children fish for crabs under the roots. The water is higher than ever. So is the land.`
+      : sm.dikes >= 4
+        ? `The wall kept us dry, and we are grateful. But the mud in front of it is gone, and every year the sea stands a little taller against the concrete. We will need to plant soon.`
+        : sm.houses >= 6
+          ? `We are still here, and there are more of us than when we began. The storms were hard, but our houses still stand above the water, and the river still brings silt in the rains.`
+          : `We are still here. Some years were hard and some families left, but our houses still stand above the water, and the river still brings silt in the rains.`;
+  } else {
+    title = g.over === 'lost-homes' ? 'The sea took the village' : 'The families left';
+    letter = g.over === 'lost-homes'
+      ? `The last house went in the monsoon of year ${Math.ceil(g.season / 2)}. The people of the village live in the city now, and on quiet evenings they talk about the river.`
+      : `There was no money and no hope left, and one by one the families took the bus north. The houses are still there, standing in the water.`;
+  }
+  $('#e-title').textContent = title;
+  $('#e-stars').innerHTML = [1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : ''}">${STAR}</span>`).join('');
+  $('#e-letter').textContent = letter;
+  $('#e-stats').innerHTML = [
+    ['Homes', sm.houses], ['Grown mangroves', sm.mature], ['Community houses', sm.halls],
+    ['Hope', sm.hope], ['Seasons', `${g.season} / ${SEASONS}`], ['Score', sm.score],
+  ].map(([n, v]) => `<div><b>${v}</b>${n}</div>`).join('');
+  $('#ending').classList.remove('hidden');
+  if (g.over === 'survived') sound.happy(); else sound.sad();
+  cam.orbit = true;
+  cam.tpitch = 0.62;
+  cam.tdist = 18;
+}
+
+// ---------- screens ----------
+function hideScreens() { document.querySelectorAll('.screen').forEach((s) => s.classList.add('hidden')); }
+function toTitle() {
+  mode = 'title';
+  hideScreens();
+  $('#hud').classList.add('hidden');
+  $('#title').classList.remove('hidden');
+  cam.orbit = true;
+  cam.tpitch = 0.5;
+  cam.tdist = 16;
+}
+
+$('#btn-start').onclick = startGame;
+$('#btn-how').onclick = () => { sound.start(); $('#how').classList.remove('hidden'); };
+$('#btn-end').onclick = nextSeason;
+$('#btn-next').onclick = afterReport;
+$('#btn-again').onclick = startGame;
+$('#btn-title').onclick = toTitle;
+$('#btn-risk').onclick = () => setRisk(!riskOn);
+document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => act(b.dataset.act)));
+function act(a) {
+  if (a === 'sound') { sound.start(); sound.setOn(!sound.on); $('[data-act="sound"]').classList.toggle('off', !sound.on); }
+  else if (a === 'help') $('#how').classList.remove('hidden');
+  else if (a === 'close-how') $('#how').classList.add('hidden');
+  else if (a === 'menu') toTitle();
+}
+$('[data-act="sound"]').classList.toggle('off', !sound.on);
+
+// ---------- input ----------
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const canvas = $('#c');
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+let drag = null;
+canvas.addEventListener('pointermove', (ev) => {
+  if (drag) {
+    cam.tyaw -= (ev.clientX - drag.x) * 0.006;
+    cam.tpitch = Math.max(0.45, Math.min(1.25, cam.tpitch + (ev.clientY - drag.y) * 0.004));
+    drag.x = ev.clientX; drag.y = ev.clientY;
+    return;
+  }
+  const el = $('#hover');
+  el.style.left = ev.clientX + 18 + 'px';
+  el.style.top = ev.clientY + 14 + 'px';
+  if (mode !== 'play') return;
+  ndc.set((ev.clientX / innerWidth) * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, world.camera);
+  const c = board.cellAt(ray.ray);
+  if ((c && hover && c.x === hover.x && c.z === hover.z) || (!c && !hover)) return;
+  hover = c;
+  refreshHover();
+});
+canvas.addEventListener('pointerdown', (ev) => {
+  sound.start();
+  if (ev.button === 2 || ev.button === 1) { drag = { x: ev.clientX, y: ev.clientY }; return; }
+  if (mode === 'play') place(hover);
+});
+window.addEventListener('pointerup', () => (drag = null));
+canvas.addEventListener('pointerleave', () => { hover = null; refreshHover(); });
+canvas.addEventListener('wheel', (ev) => { cam.tdist = Math.max(8, Math.min(30, cam.tdist * (1 + Math.sign(ev.deltaY) * 0.08))); }, { passive: true });
+window.addEventListener('keydown', (ev) => {
+  const k = ev.key.toLowerCase();
+  if (k === 'escape') { if (!$('#how').classList.contains('hidden')) act('close-how'); else if (mode === 'play') toTitle(); return; }
+  if (mode === 'report' && (k === ' ' || k === 'enter')) { ev.preventDefault(); afterReport(); return; }
+  if (mode !== 'play') return;
+  const n = parseInt(k, 10);
+  if (n >= 1 && n <= TOOL_ORDER.length) { tool = TOOL_ORDER[n - 1]; renderToolbar(); refreshHover(); }
+  else if (k === ' ') { ev.preventDefault(); nextSeason(); }
+  else if (k === 'f') setRisk(!riskOn);
+  else if (k === 'q') cam.tyaw -= Math.PI / 8;
+  else if (k === 'e') cam.tyaw += Math.PI / 8;
+  else if (k === 'm') act('sound');
+  else if (k === '?' || k === 'h') act('help');
+});
+
+// ---------- rain and lightning ----------
+const rain = (() => {
+  const n = 3000;
+  const pos = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const x = (Math.random() - 0.5) * 40, y = Math.random() * 16, z = (Math.random() - 0.5) * 40;
+    pos.set([x, y, z, x + 0.06, y - 0.45, z], i * 6);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xb8c6d4, transparent: true, opacity: 0.35 }));
+  m.visible = false;
+  world.scene.add(m);
+  return m;
+})();
+let flashT = 0;
+function flash() { flashT = 1; }
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+let time = 0;
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta());
+  time += dt;
+  world.updateLook(dt);
+  world.sky.uniforms.uTime.value = time;
+  const wu = board.water.uniforms;
+  wu.uSunDir.value.copy(world.look.cur.sunDir);
+  wu.uSunCol.value.copy(world.look.cur.sun);
+  wu.uSky.value.copy(world.look.cur.skyHor).lerp(world.look.cur.skyTop, 0.75);
+  wu.uFog.value.copy(world.look.cur.fog);
+  wu.uFogD.value = world.look.cur.fogD;
+  wu.uStorm.value += ((world.look.target === 'storm' ? 1 : 0) - wu.uStorm.value) * Math.min(1, dt);
+  if (rain.visible) { rain.position.y = -((time * 22) % 8); }
+  if (flashT > 0) { flashT -= dt * 2.5; world.renderer.toneMappingExposure = 1 + Math.max(0, flashT) * 1.8; } else world.renderer.toneMappingExposure = 1;
+  if (cam.orbit) cam.tyaw += dt * 0.04;
+  cam.yaw += (cam.tyaw - cam.yaw) * Math.min(1, dt * 4);
+  cam.pitch += (cam.tpitch - cam.pitch) * Math.min(1, dt * 2.5);
+  cam.dist += (cam.tdist - cam.dist) * Math.min(1, dt * 3);
+  const c = world.camera;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  // the camera looks north, from the sea toward the village
+  c.position.set(cam.target.x + Math.sin(cam.yaw) * cam.dist * cp, cam.dist * sp, cam.target.z + Math.cos(cam.yaw) * cam.dist * cp);
+  c.lookAt(cam.target.x, cam.orbit ? 1.2 : 0, cam.target.z - (cam.orbit ? 0 : 0.8));
+  world.sun.target.position.set(0, 0, 0);
+  board.tick(time, dt);
+  world.composer.render();
+  requestAnimationFrame(frame);
+}
+board.ambient(g);
+toTitle();
+frame();
+
+window.__rw = { board, world, get g() { return g; }, get mode() { return mode; }, startGame, nextSeason, afterReport, place, setTool: (t) => { tool = t; renderToolbar(); },
+  cellScreen(x, z) { const v = new THREE.Vector3(x - (W - 1) / 2, Math.max(g.cells[idx(x, z)].e, g.sea) * VS, z - (H - 1) / 2); v.project(world.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; } };

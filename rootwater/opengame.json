@@ -1,0 +1,19 @@
+{
+  "title": "Rootwater",
+  "tagline": "Keep a Mekong delta village above the rising sea, one season at a time, with mangrove roots instead of concrete.",
+  "description": "A 3D village simulation on the Mekong delta coast. Over twelve years the sea rises and the storms grow. Plant mangroves, lay oyster reefs, farm rice, dig shrimp ponds or pour dikes. Ponds pay fast but sink the land; dikes hold until a storm overtops them; grown mangroves catch silt so the mud rises with the sea. Keep the families dry and hopeful. All art, music and sound are made in code.",
+  "genre": "simulation-management",
+  "kind": "game",
+  "players": "single",
+  "controls": [
+    "mouse",
+    "keyboard"
+  ],
+  "build": {
+    "output": "dist"
+  },
+  "requires": {
+    "renderer": "webgl2",
+    "desktopOnly": true
+  }
+}

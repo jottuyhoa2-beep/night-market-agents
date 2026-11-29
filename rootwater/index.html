@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rootwater</title>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <div class="when"><span id="t-season"></span><b id="t-year"></b></div>
+    <div class="chip" title="Money"><i data-icon="coin"></i><b id="t-money"></b></div>
+    <div class="chip" title="Hope: when it falls to zero, families leave"><i data-icon="heart"></i><span class="bar"><span id="t-hope"></span></span></div>
+    <div class="chip" title="Homes"><i data-icon="home"></i><b id="t-homes"></b></div>
+    <div class="chip" title="Grown mangroves"><i data-icon="tree"></i><b id="t-forest"></b></div>
+    <div class="chip" title="Sea level compared with the first year"><i data-icon="wave"></i><b id="t-sea"></b></div>
+  </div>
+  <div id="forecast">
+    <div class="fc-title" id="fc-title"></div>
+    <div class="fc-body" id="fc-body"></div>
+    <button id="btn-risk"><i data-icon="eye"></i> Show flood risk <small>F</small></button>
+  </div>
+  <div id="tip" class="hidden"></div>
+  <div id="toolbar"></div>
+  <button id="btn-end"><span>End season</span><small>Space</small></button>
+  <div id="side">
+    <button data-act="sound" title="Sound (M)"><i data-icon="sound"></i></button>
+    <button data-act="help" title="How it works (?)"><i data-icon="help"></i></button>
+    <button data-act="menu" title="Menu (Esc)"><i data-icon="menu"></i></button>
+  </div>
+  <div id="hover" class="hidden"></div>
+</div>
+
+<div id="title" class="screen">
+  <div class="title-box">
+    <h1>Rootwater</h1>
+    <p class="sub">Keep a Mekong delta village above the rising sea, one season at a time</p>
+    <div class="menu">
+      <button id="btn-start" class="big">Begin</button>
+      <button id="btn-how">How it works</button>
+    </div>
+    <p class="small">The sea rises a little every year and the storms grow taller.<br />Walls of concrete hold, until they don't. Roots hold the land itself.</p>
+  </div>
+</div>
+
+<div id="how" class="screen hidden">
+  <div class="panel wide">
+    <div class="panel-head"><h2>How the delta works</h2><button class="x" data-act="close-how"><i data-icon="close"></i></button></div>
+    <div class="how-grid">
+      <div><h3>Twelve years</h3><p>Each year has a dry season and a wet monsoon. Place what you can afford, then end the season. Keep at least one home standing and the village's hope above zero for 24 seasons.</p></div>
+      <div><h3>The sea</h3><p>Sea level rises every season and the land slowly sinks. Wet seasons bring storm surges that grow every year. Dry seasons bring king tides. Waves roll in from the south and lose strength as they cross the land.</p></div>
+      <div><h3>Mangroves</h3><p>Seedlings grow into a forest in three seasons. Grown trees break waves, catch river silt so the ground rises with the sea, spread on their own, and feed the village with crabs, honey and visitors.</p></div>
+      <div><h3>Money and hope</h3><p>Homes need upkeep. Rice and shrimp ponds earn money, but ponds clear the forest, pump groundwater so the land sinks faster, and fall sick when crowded. Floods lower hope. Community houses raise it.</p></div>
+      <div><h3>Reading the storm</h3><p>The card at the top right tells you what is coming. Press F to see where the next surge would reach: red marks homes and fields that would flood.</p></div>
+      <div><h3>Concrete</h3><p>A dike stops waves completely while it is taller than the surge. Its foot is scoured, silt cannot pass it, it costs upkeep, and a storm that overtops it cracks it.</p></div>
+    </div>
+  </div>
+</div>
+
+<div id="report" class="screen hidden">
+  <div class="panel">
+    <h2 id="r-title"></h2>
+    <p id="r-sub"></p>
+    <div id="r-lines"></div>
+    <div id="r-events"></div>
+    <div class="menu row"><button id="btn-next" class="big">Next season</button></div>
+  </div>
+</div>
+
+<div id="ending" class="screen hidden">
+  <div class="panel letter">
+    <h2 id="e-title"></h2>
+    <div id="e-stars"></div>
+    <p id="e-letter"></p>
+    <div id="e-stats"></div>
+    <div class="menu row"><button id="btn-again" class="big">Plant again</button><button id="btn-title">Title</button></div>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
