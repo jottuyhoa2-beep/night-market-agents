@@ -220,3 +220,15 @@ test('record a promise from chat', async () => {
   const mine = await app.actionListPromises({ projectKey: 'SHOP', owner: 'me' }, { principal: { accountId: 'u2' } });
   assert.ok(mine.promises.some((p) => p.issueKey === 'SHOP-6'));
 });
+
+// Regression (2026-11-29): asking Rovo about the PROJECT while an issue page was open
+// returned only that issue's promise, because context issueKey overrode projectKey.
+test('project question asked from an issue page lists the whole project', async () => {
+  const r = await app.actionListPromises(
+    { projectKey: 'SHOP', status: 'all', context: { jira: { issueKey: 'SHOP-6' } } },
+    { principal: { accountId: 'u2' } }
+  );
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const keys = new Set(r.promises.map((p) => p.issueKey));
+  assert.ok(keys.size > 1, `expected several issues, got ${[...keys]}`);
+});

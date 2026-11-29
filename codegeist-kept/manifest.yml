@@ -4,43 +4,141 @@ app:
     name: nodejs22.x
   storage:
     entities:
+      # Legacy v1 entity, kept declared only because Forge rejects removing/retyping a deployed entity. Unused.
       - name: promise
         attributes:
-          id: { type: string }
-          issueId: { type: string }
-          issueKey: { type: string }
-          projectKey: { type: string }
-          summary: { type: string }
-          commentId: { type: string }
-          authorId: { type: string }
-          ownerId: { type: string }
-          sentence: { type: string }
-          when: { type: string }
-          dueAt: { type: integer }
-          createdAt: { type: integer }
-          updatedAt: { type: integer }
-          confidence: { type: string }
-          hedged: { type: boolean }
-          status: { type: string }
-          reminded: { type: boolean }
-          autoSettled: { type: boolean }
-          missed: { type: boolean }
-          supersededBy: { type: string }
-          renegotiatedFrom: { type: string }
-          history: { type: any }
+          id:
+            type: string
+          issueId:
+            type: string
+          issueKey:
+            type: string
+          projectKey:
+            type: string
+          summary:
+            type: string
+          commentId:
+            type: string
+          authorId:
+            type: string
+          ownerId:
+            type: string
+          sentence:
+            type: string
+          when:
+            type: string
+          dueAt:
+            type: integer
+          createdAt:
+            type: integer
+          updatedAt:
+            type: integer
+          confidence:
+            type: string
+          hedged:
+            type: boolean
+          status:
+            type: string
+          reminded:
+            type: boolean
+          autoSettled:
+            type: boolean
+          missed:
+            type: boolean
+          supersededBy:
+            type: string
+          renegotiatedFrom:
+            type: string
+          history:
+            type: any
         indexes:
           - name: by-issue
-            partition: [issueId]
-            range: [createdAt]
+            partition:
+              - issueId
+            range:
+              - createdAt
           - name: by-project-due
-            partition: [projectKey]
-            range: [dueAt]
+            partition:
+              - projectKey
+            range:
+              - dueAt
           - name: by-owner-due
-            partition: [ownerId]
-            range: [dueAt]
+            partition:
+              - ownerId
+            range:
+              - dueAt
           - name: by-status-due
-            partition: [status]
-            range: [dueAt]
+            partition:
+              - status
+            range:
+              - dueAt
+      - name: promises
+        attributes:
+          id:
+            type: string
+          issueId:
+            type: string
+          issueKey:
+            type: string
+          projectKey:
+            type: string
+          summary:
+            type: string
+          commentId:
+            type: string
+          authorId:
+            type: string
+          ownerId:
+            type: string
+          sentence:
+            type: string
+          when:
+            type: string
+          dueAt:
+            type: float
+          createdAt:
+            type: float
+          updatedAt:
+            type: float
+          confidence:
+            type: string
+          hedged:
+            type: boolean
+          status:
+            type: string
+          reminded:
+            type: boolean
+          autoSettled:
+            type: boolean
+          missed:
+            type: boolean
+          supersededBy:
+            type: string
+          renegotiatedFrom:
+            type: string
+          history:
+            type: any
+        indexes:
+          - name: by-issue
+            partition:
+              - issueId
+            range:
+              - createdAt
+          - name: by-project-due
+            partition:
+              - projectKey
+            range:
+              - dueAt
+          - name: by-owner-due
+            partition:
+              - ownerId
+            range:
+              - dueAt
+          - name: by-status-due
+            partition:
+              - status
+            range:
+              - dueAt
 
 modules:
   jira:issuePanel:
@@ -83,7 +181,8 @@ modules:
   rovo:agent:
     - key: promise-keeper
       name: Promise Keeper
-      description: Tracks the promises your team makes in Jira comments, warns before they slip and helps people renegotiate early.
+      description: Tracks the promises your team makes in Jira comments, warns before
+        they slip and helps people renegotiate early.
       icon: resource:assets;icon.svg
       prompt: resource:prompts;agent.txt
       conversationStarters:
@@ -115,18 +214,21 @@ modules:
       name: Get promise health
       function: action-project-health
       actionVerb: GET
-      description: Reliability score, late promises, promises due in 48 hours, hedged promises and overloaded people for one Jira project.
+      description: Reliability score, late promises, promises due in 48 hours, hedged
+        promises and overloaded people for one Jira project.
       inputs:
         projectKey:
           title: Project key
           type: string
           required: false
-          description: Jira project key such as SHOP. Leave empty to use the current project.
+          description: Jira project key such as SHOP. Leave empty to use the current
+            project.
     - key: kept-list-promises
       name: List promises
       function: action-list-promises
       actionVerb: GET
-      description: List promises made in Jira comments, filtered by project, issue, owner ("me"), status and due window.
+      description: List promises made in Jira comments, filtered by project, issue,
+        owner ("me"), status and due window.
       inputs:
         projectKey:
           title: Project key
@@ -152,7 +254,8 @@ modules:
           title: Status
           type: string
           required: false
-          description: "active (default: open or late), open, late, kept, kept_late, renegotiated, released or all."
+          description: "active (default: open or late), open, late, kept, kept_late,
+            renegotiated, released or all."
         dueWithinDays:
           title: Due within days
           type: integer
@@ -162,7 +265,8 @@ modules:
       name: Renegotiate a promise
       function: action-renegotiate
       actionVerb: UPDATE
-      description: Move the due date of the current user's own promise and post a short note on the issue. Use promiseId from list promises.
+      description: Move the due date of the current user's own promise and post a
+        short note on the issue. Use promiseId from list promises.
       inputs:
         promiseId:
           title: Promise ID
@@ -173,7 +277,8 @@ modules:
           title: New due date
           type: string
           required: true
-          description: New date in plain words or ISO, e.g. "next Tuesday", "Dec 18", "2026-12-18".
+          description: New date in plain words or ISO, e.g. "next Tuesday", "Dec 18",
+            "2026-12-18".
         reason:
           title: Reason
           type: string
@@ -183,7 +288,8 @@ modules:
       name: Settle a promise
       function: action-settle
       actionVerb: UPDATE
-      description: Mark the current user's own promise as kept, or release it when it no longer applies.
+      description: Mark the current user's own promise as kept, or release it when it
+        no longer applies.
       inputs:
         promiseId:
           title: Promise ID
@@ -204,7 +310,8 @@ modules:
       name: Record a promise
       function: action-record-promise
       actionVerb: CREATE
-      description: Record a promise the current user makes in chat about a Jira issue, e.g. "I'll review SHOP-12 by Thursday".
+      description: Record a promise the current user makes in chat about a Jira issue,
+        e.g. "I'll review SHOP-12 by Thursday".
       inputs:
         issueKey:
           title: Issue key
@@ -215,12 +322,14 @@ modules:
           title: Promise
           type: string
           required: true
-          description: The promise in the user's words, including the date, e.g. "I'll review it by Thursday".
+          description: The promise in the user's words, including the date, e.g. "I'll
+            review it by Thursday".
     - key: kept-scan-project
       name: Scan project for promises
       function: action-scan-project
       actionVerb: TRIGGER
-      description: Scan recent comments in a Jira project and record the promises found. Use once after install or when asked to rescan.
+      description: Scan recent comments in a Jira project and record the promises
+        found. Use once after install or when asked to rescan.
       inputs:
         projectKey:
           title: Project key

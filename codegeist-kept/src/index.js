@@ -19,7 +19,7 @@ export async function onComment(event) {
     const [issue, comment] = await Promise.all([jira.getIssue(issueId), jira.getComment(issueId, commentId)]);
     if (comment.author?.accountType === 'app') return;
     const added = await core.ingestComment(issue, comment);
-    if (added.length) console.log(`Recorded ${added.length} promise(s) on ${issue.key}`);
+    console.log(`onComment ${issue.key}/${commentId}: recorded ${added.length} promise(s)`);
   } catch (e) {
     console.error('onComment failed', e.message);
   }
@@ -169,7 +169,8 @@ export async function actionProjectHealth(payload, context) {
 
 /** GET: list promises, filtered. */
 export async function actionListPromises(payload, context) {
-  const issueKey = payload?.issueKey || payload?.context?.jira?.issueKey;
+  // An explicit projectKey means a project-wide question, even when Rovo was opened on an issue page.
+  const issueKey = payload?.issueKey || (payload?.projectKey ? undefined : payload?.context?.jira?.issueKey);
   const projectKey = contextProject(payload) || (issueKey ? String(issueKey).split('-')[0] : undefined);
   return guard(payload, context, projectKey, async (me, key) => {
     let list;

@@ -1,7 +1,7 @@
-// Promise records live in a Forge KVS custom entity ("promise"), indexed by project, owner, issue and status.
+// Promise records live in a Forge KVS custom entity ("promises"), indexed by project, owner, issue and status.
 import kvs, { WhereConditions } from '@forge/kvs';
 
-const ENTITY = 'promise';
+const ENTITY = 'promises'; // v2: 'promise' had int32 timestamps (see docs/DEBUG-LESSONS.md)
 const entity = () => kvs.entity(ENTITY);
 
 export const promiseKey = (issueId, commentId, n) => `p-${issueId}-${commentId}-${n}`;
@@ -22,6 +22,10 @@ export async function createPromise(p) {
     await entity().set(p.id, p, { keyPolicy: 'FAIL_IF_EXISTS' });
     return true;
   } catch (e) {
+    // An existing key is the expected "already recorded" case; anything else is a real failure.
+    if (!/exist|conflict/i.test(`${e?.code || ''} ${e?.message || ''}`)) {
+      console.error('createPromise failed', p.id, e?.code, e?.message);
+    }
     return false;
   }
 }
