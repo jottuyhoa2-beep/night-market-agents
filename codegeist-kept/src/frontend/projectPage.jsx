@@ -127,7 +127,6 @@ const App = () => {
   return (
     <Stack space="space.300">
       <Stack space="space.100">
-        <Heading size="large">Promise board</Heading>
         <Text color="color.text.subtle">
           Every "I'll do it by Friday" written in {data.projectKey} comments, tracked until it is kept, renegotiated or missed.
         </Text>
