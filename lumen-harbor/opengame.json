@@ -1,0 +1,19 @@
+{
+  "title": "Lumen Harbor",
+  "tagline": "Bend, colour and split a lighthouse beam to guide the fishing fleet home on lantern festival night.",
+  "description": "Lumen Harbor is a calm 3D light puzzle. On the night of the lantern festival the fishing boats are lost at sea, and you keep the lighthouse. Place mirrors to bend the beam, send it through coloured lantern glass, split it with crystal prisms and dive it through twin whirlpools until every sail glows in its own colour. 32 hand-picked nights in 4 chapters, every one checked by a solver, plus an endless mode and a nightly tide. All art, music and sound are made in code.",
+  "genre": "puzzle-casual",
+  "kind": "game",
+  "players": "single",
+  "controls": [
+    "mouse",
+    "keyboard"
+  ],
+  "build": {
+    "output": "dist"
+  },
+  "requires": {
+    "renderer": "webgl2",
+    "desktopOnly": true
+  }
+}
