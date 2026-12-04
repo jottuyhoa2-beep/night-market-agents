@@ -18,6 +18,8 @@ function issueRef(issue) {
 
 /** Turn one Jira comment into zero or more stored promises. Returns the new ones. */
 export async function ingestComment(issue, comment) {
+  // Never treat the app's own comments (heads-ups, renegotiation notes, quoted promises) as new promises.
+  if (isAppComment(comment)) return [];
   const { text, mentions } = adfToText(comment.body);
   const authorId = comment.author?.accountId;
   const author = await jira.getUser(authorId);
@@ -47,6 +49,24 @@ export async function ingestComment(issue, comment) {
     if (await store.createPromise(p)) fresh.push(p);
   }
   return fresh;
+}
+
+export const isAppComment = (comment) => comment?.author?.accountType === 'app';
+
+/**
+ * Ingest all comments of one issue. Also removes promises that earlier versions
+ * wrongly created from the app's own comments (self-healing on every rescan).
+ */
+async function ingestAll(issue, comments) {
+  let added = 0;
+  const appCommentIds = new Set(comments.filter(isAppComment).map((c) => String(c.id)));
+  if (appCommentIds.size) {
+    for (const p of await store.byIssue(String(issue.id))) {
+      if (appCommentIds.has(String(p.commentId))) await store.deletePromise(p.id);
+    }
+  }
+  for (const c of comments) added += (await ingestComment(issue, c)).length;
+  return added;
 }
 
 /** Re-check every promise on an issue against its current status. */
@@ -81,9 +101,7 @@ export async function refreshIssue(issueIdOrKey, issue) {
 /** Scan existing comments of one issue (used by "Scan" buttons and backfill). */
 export async function scanIssue(issueIdOrKey) {
   const issue = await jira.getIssue(issueIdOrKey);
-  const comments = await jira.getComments(issue.id);
-  let added = 0;
-  for (const c of comments) added += (await ingestComment(issue, c)).length;
+  const added = await ingestAll(issue, await jira.getComments(issue.id));
   const promises = await refreshIssue(issue.id, issue);
   return { issueKey: issue.key, added, promises };
 }
@@ -93,8 +111,7 @@ export async function scanProject(projectKey, days = 60, maxIssues = 60) {
   const issues = await jira.searchIssues(`project = "${projectKey.replace(/"/g, '')}" AND updated >= -${Number(days) || 60}d ORDER BY updated DESC`, maxIssues);
   let added = 0;
   for (const issue of issues) {
-    const comments = await jira.getComments(issue.id);
-    for (const c of comments) added += (await ingestComment(issue, c)).length;
+    added += await ingestAll(issue, await jira.getComments(issue.id));
     await refreshIssue(issue.id, issue);
   }
   return { projectKey, issuesScanned: issues.length, promisesAdded: added };

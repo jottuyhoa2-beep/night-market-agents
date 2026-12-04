@@ -21,3 +21,21 @@
 - **Fix:** context issueKey is used only when no explicit `projectKey` is given (`src/index.js`). Agent prompt (`prompts/agent.txt`) now says to pass `projectKey` and not `issueKey` for project/team questions.
 - **Regression test:** `test/flow.test.js` â€” "project question asked from an issue page lists the whole project".
 - **Deploy:** development 2.4.0. Verified in Rovo on the dev site: the answer now lists PLAT-33517, PLAT-33510, PLAT-33513â€¦ (`docs/screens/rovo-promise-keeper.jpg`).
+
+## 2026-12-04 ¡X "Scan last 60 days" turned the app's own comments into promises
+
+- **Symptom:** On a fresh production install, the first "Scan last 60 days" showed 7 open / 11 late, a "Promise pile-up: Kept has 3 promises" banner, and rows like ¡§Friendly heads-up @Ellen Huang: this promise is due in 23 hours¡K¡¨ owned by "Kept".
+- **Root cause:** The heads-up and renegotiation comments posted by the app (here, by the earlier development install) quote the promise sentence. `onComment` skipped app-authored comments, but `scanIssue`/`scanProject` called `ingestComment` for every comment with no author check.
+- **Why tests missed it:** The fake Jira in `test/flow.test.js` only ever had human-authored comments; the app's own comments were posted into `jiraState.posted`, never read back by a scan.
+- **Fix:** `ingestComment` returns `[]` for `author.accountType === 'app'` (one guard for every path). New `ingestAll` used by both scans also deletes promises previously created from app comments, so a rescan heals existing data.
+- **Regression test:** `test/flow.test.js` ¡X "backfill ignores the app's own comments and removes promises made from them earlier".
+- **Deploy / data:** production 2.1.0; clicked "Rescan last 60 days" on PLAT and the board dropped to 4 open / 4 late with all owners human. Development redeployed too.
+
+## 2026-12-04 ¡X Move-date dialog lost keystrokes
+
+- **Symptom:** Typing "next Tuesday" into the Move date dialog left only "y"; the reason field kept only "w".
+- **Root cause:** Controlled UI Kit `Textfield` (`value={when}` + `onChange`) round-trips every keystroke through the Forge bridge; fast typing gets overwritten by stale state.
+- **Why tests missed it:** No UI test for the modal; manual tests typed slowly.
+- **Fix:** Textfields are uncontrolled (no `value`), `onChange` still stores the value (`src/frontend/issuePanel.jsx`).
+- **Regression check:** FEATURE-CHECKLIST item: type quickly into every UI Kit text field on the real site.
+- **Deploy:** production 2.2.0, development 2.7.0. Verified: both fields kept the full text and the move posted the note.

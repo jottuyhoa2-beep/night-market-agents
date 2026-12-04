@@ -123,10 +123,11 @@ const PromiseCard = ({ p, me, onChanged }) => {
                   <Text>
                     Renegotiating <Em>before</Em> the date still counts as reliable. The team gets a short note on the issue.
                   </Text>
+                  {/* Uncontrolled on purpose: a controlled Textfield drops keystrokes when typing fast across the UI Kit bridge. */}
                   <Label labelFor="when">New date</Label>
-                  <Textfield id="when" name="when" placeholder="next Tuesday, Dec 18, 2026-12-18" value={when} onChange={(e) => setWhen(e.target.value)} />
+                  <Textfield id="when" name="when" placeholder="next Tuesday, Dec 18, 2026-12-18" onChange={(e) => setWhen(e.target.value)} />
                   <Label labelFor="reason">Reason (optional)</Label>
-                  <Textfield id="reason" name="reason" placeholder="Waiting on design review" value={reason} onChange={(e) => setReason(e.target.value)} />
+                  <Textfield id="reason" name="reason" placeholder="Waiting on design review" onChange={(e) => setReason(e.target.value)} />
                   {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
                 </Stack>
               </ModalBody>

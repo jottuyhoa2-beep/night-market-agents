@@ -232,3 +232,19 @@ test('project question asked from an issue page lists the whole project', async 
   const keys = new Set(r.promises.map((p) => p.issueKey));
   assert.ok(keys.size > 1, `expected several issues, got ${[...keys]}`);
 });
+
+// Regression (2026-12-04): "Scan last 60 days" turned the app's own heads-up comments
+// (which quote the promise) into new promises owned by the app ("Kept has 3 promises").
+test("backfill ignores the app's own comments and removes promises made from them earlier", async () => {
+  addIssue('60', 'APPX-1');
+  addComment('60', 'c6', 'u1', 'I will update the pricing page by tomorrow.', NOW - 3600000);
+  const appComment = addComment('60', 'c7', 'kept-app', 'Friendly heads-up: this promise is due in 5 hours. "I will update the pricing page by tomorrow."', NOW - 60000);
+  appComment.author.accountType = 'app';
+  // A stale record an older version created from the app comment
+  rows.set('stale', { id: 'stale', issueId: '60', issueKey: 'APPX-1', projectKey: 'APPX', commentId: 'c7', authorId: 'kept-app', ownerId: 'kept-app', sentence: 'x', when: 'tomorrow', dueAt: NOW + 3 * 3600000, createdAt: NOW - 60000, status: 'open', history: [] });
+  const r = await app.actionScanProject({ projectKey: 'APPX' }, { principal: { accountId: 'u1' } });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const all = await app.actionListPromises({ projectKey: 'APPX', status: 'all' }, { principal: { accountId: 'u1' } });
+  assert.equal(all.count, 1, JSON.stringify(all.promises));
+  assert.equal(all.promises[0].ownerAccountId, 'u1');
+});
