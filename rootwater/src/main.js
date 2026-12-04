@@ -8,7 +8,7 @@ import { createWorld, VS } from './world.js';
 import { Board } from './board.js';
 import { Sound } from './audio.js';
 import { ICONS, STAR } from './icons.js';
-import { newGame, endSeason, canBuild, build, previewDamage, summary, TOOLS, COST, W, H, idx, isWet, year, SEASONS } from './core/sim.js';
+import { COASTS, newGame, endSeason, canBuild, build, previewDamage, summary, TOOLS, COST, W, H, idx, isWet, year, SEASONS } from './core/sim.js';
 
 const $ = (s) => document.querySelector(s);
 document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = ICONS[el.dataset.icon]));
@@ -39,9 +39,22 @@ const TIPS = [
   'When hope is high and you have savings, new families arrive. A <b>community house</b> keeps hope rising.',
 ];
 
+// ---------- coasts and best scores ----------
+let coast = 'open';
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+coast = store.get('rw-coast', 'open');
+if (!COASTS[coast]) coast = 'open';
+function renderCoasts() {
+  const best = store.get('rw-best', {});
+  $('#coasts').innerHTML = Object.entries(COASTS).map(([id, c]) => `<button data-coast="${id}" class="${id === coast ? 'on' : ''}">
+    <b>${c.name}</b><span>${c.blurb}</span><small>${best[id] ? `Best ${best[id].score} · ${'★'.repeat(best[id].stars)}${'☆'.repeat(3 - best[id].stars)}` : 'Not played yet'}</small></button>`).join('');
+  document.querySelectorAll('[data-coast]').forEach((b) => (b.onclick = () => { coast = b.dataset.coast; store.set('rw-coast', coast); sound.start(); renderCoasts(); }));
+}
+renderCoasts();
+
 function startGame() {
   sound.start();
-  g = newGame(Math.floor(Math.random() * 1e6));
+  g = newGame(Math.floor(Math.random() * 1e6), coast);
   board.sync(g);
   board.ambient(g);
   mode = 'play';
@@ -60,7 +73,7 @@ function startGame() {
 
 function updateHUD() {
   const sm = summary(g);
-  $('#t-season').textContent = isWet(g) ? 'Wet season · monsoon' : 'Dry season';
+  $('#t-season').textContent = `${COASTS[g.coast].name} · ${isWet(g) ? 'monsoon' : 'dry season'}`;
   $('#t-year').textContent = `Year ${year(g)} of ${SEASONS / 2}`;
   $('#t-money').textContent = g.money;
   $('#t-money').style.color = g.money < 0 ? '#ff9b85' : '';
@@ -141,7 +154,9 @@ function place(cell) {
 async function nextSeason() {
   if (mode !== 'play') return;
   mode = 'busy';
+  hurry = 1;
   $('#btn-end').disabled = true;
+  $('#btn-end small').textContent = 'Click to hurry';
   setRisk(false);
   board.setSelection(null);
   $('#hover').classList.add('hidden');
@@ -172,10 +187,12 @@ async function nextSeason() {
 
 function animateSurge(st, dur) {
   return new Promise((resolve) => {
-    const start = performance.now();
+    let el = 0, last = performance.now();
     const arr = new Float32Array(W * H);
     const step = () => {
-      const t = (performance.now() - start) / dur;
+      const now = performance.now();
+      el += (now - last) * hurry; last = now;
+      const t = el / dur;
       for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
         const i = idx(x, z);
         const arrive = ((H - 1 - z) / H) * 0.35;
@@ -192,7 +209,8 @@ function animateSurge(st, dur) {
   });
 }
 const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let hurry = 1;
+const wait = (ms) => new Promise((r) => { const t0 = performance.now(); const f = () => (hurry > 1 || performance.now() - t0 >= ms ? r() : setTimeout(f, 40)); f(); });
 
 function showReport(rep, wasWet) {
   mode = 'report';
@@ -226,6 +244,7 @@ function afterReport() {
   if (g.over) { showEnding(); return; }
   mode = 'play';
   $('#btn-end').disabled = false;
+  $('#btn-end small').textContent = 'Space';
   updateHUD();
   renderToolbar();
 }
@@ -243,7 +262,7 @@ function showEnding() {
       ? `Twelve years ago the sea came to our doors. Now the forest stands between us, the storks are back, and the children fish for crabs under the roots. The water is higher than ever. So is the land.`
       : sm.dikes >= 4
         ? `The wall kept us dry, and we are grateful. But the mud in front of it is gone, and every year the sea stands a little taller against the concrete. We will need to plant soon.`
-        : sm.houses >= 6
+        : sm.houses > 6
           ? `We are still here, and there are more of us than when we began. The storms were hard, but our houses still stand above the water, and the river still brings silt in the rains.`
           : `We are still here. Some years were hard and some families left, but our houses still stand above the water, and the river still brings silt in the rains.`;
   } else {
@@ -255,6 +274,12 @@ function showEnding() {
   $('#e-title').textContent = title;
   $('#e-stars').innerHTML = [1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : ''}">${STAR}</span>`).join('');
   $('#e-letter').textContent = letter;
+  $('#e-chart').innerHTML = chartSVG(g.hist || []);
+  const best = store.get('rw-best', {});
+  const prev = best[g.coast];
+  if (!prev || sm.score > prev.score) { best[g.coast] = { score: sm.score, stars }; store.set('rw-best', best); }
+  $('#e-coast').textContent = `${COASTS[g.coast].name}${prev && sm.score > prev.score ? ' · new best!' : prev ? ` · best ${prev.score}` : ''}`;
+  renderCoasts();
   $('#e-stats').innerHTML = [
     ['Homes', sm.houses], ['Grown mangroves', sm.mature], ['Community houses', sm.halls],
     ['Hope', sm.hope], ['Seasons', `${g.season} / ${SEASONS}`], ['Score', sm.score],
@@ -264,6 +289,24 @@ function showEnding() {
   cam.orbit = true;
   cam.tpitch = 0.62;
   cam.tdist = 18;
+}
+
+// the story of the twelve years: the sea climbing against the shore and the village ground
+function chartSVG(hist) {
+  if (hist.length < 2) return '';
+  const Wd = 560, Ht = 170, pl = 44, pr = 26, pt = 14, pb = 26;
+  const vals = hist.flatMap((h) => [h.sea, h.shore, h.village]);
+  const lo = Math.floor(Math.min(...vals) * 4) / 4 - 0.1, hi = Math.ceil(Math.max(...vals) * 4) / 4 + 0.1;
+  const X = (i) => pl + (i / (SEASONS)) * (Wd - pl - pr);
+  const Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (Ht - pt - pb);
+  const line = (k) => hist.map((h, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(h[k]).toFixed(1)}`).join('');
+  const area = `${line('sea')}L${X(hist.length - 1).toFixed(1)},${Ht - pb}L${X(0)},${Ht - pb}Z`;
+  let grid = '';
+  for (let v = Math.ceil(lo * 2) / 2; v <= hi; v += 0.5) grid += `<line x1="${pl}" x2="${Wd - pr}" y1="${Y(v)}" y2="${Y(v)}" class="g"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end">${v > 0 ? '+' : ''}${v.toFixed(1)} m</text>`;
+  for (let y = 0; y <= 12; y += 3) grid += `<text x="${X(y * 2)}" y="${Ht - 8}" text-anchor="middle">${y ? 'year ' + y : 'start'}</text>`;
+  return `<svg viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="Sea level and land height over twelve years">${grid}
+    <path d="${area}" class="sea-a"/><path d="${line('sea')}" class="sea"/><path d="${line('shore')}" class="shore"/><path d="${line('village')}" class="village"/></svg>
+    <div class="legend"><span class="k sea"></span>Sea level <span class="k shore"></span>Shore mud <span class="k village"></span>Village ground</div>`;
 }
 
 // ---------- screens ----------
@@ -322,6 +365,7 @@ canvas.addEventListener('pointerdown', (ev) => {
   sound.start();
   if (ev.button === 2 || ev.button === 1) { drag = { x: ev.clientX, y: ev.clientY }; return; }
   if (mode === 'play') place(hover);
+  else if (mode === 'busy') hurry = 4;
 });
 window.addEventListener('pointerup', () => (drag = null));
 canvas.addEventListener('pointerleave', () => { hover = null; refreshHover(); });
@@ -330,6 +374,7 @@ window.addEventListener('keydown', (ev) => {
   const k = ev.key.toLowerCase();
   if (k === 'escape') { if (!$('#how').classList.contains('hidden')) act('close-how'); else if (mode === 'play') toTitle(); return; }
   if (mode === 'report' && (k === ' ' || k === 'enter')) { ev.preventDefault(); afterReport(); return; }
+  if (mode === 'busy' && k === ' ') { ev.preventDefault(); hurry = 4; return; }
   if (mode !== 'play') return;
   const n = parseInt(k, 10);
   if (n >= 1 && n <= TOOL_ORDER.length) { tool = TOOL_ORDER[n - 1]; renderToolbar(); refreshHover(); }

@@ -154,8 +154,8 @@ export function makeTerrain(scene) {
 
 // a coarser ring of land and sea floor out to the horizon, under the detailed terrain
 export function makeFarLand(scene, mat) {
-  const cw = W + MARGIN * 2 + 60, ch = H + MARGIN * 2 + 60;
-  const geo = new THREE.PlaneGeometry(cw, ch, cw * 2, ch * 2);
+  const cw = W + MARGIN * 2 + 140, ch = H + MARGIN * 2 + 140;
+  const geo = new THREE.PlaneGeometry(cw, ch, cw, ch);
   geo.rotateX(-Math.PI / 2);
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3));
   const mesh = new THREE.Mesh(geo, mat);

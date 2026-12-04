@@ -29,10 +29,18 @@ export function rng(seed) {
 
 export const idx = (x, z) => z * W + x;
 
+// three coasts to play: how fast the sea climbs, how fast the land sinks, how hard storms hit
+export const COASTS = {
+  bay: { name: 'Sheltered bay', blurb: 'A calmer shore to learn on. The sea rises slowly.', rise: 0.024, sink: 0.007, storm: 0.9, money: 160, score: 0.85 },
+  open: { name: 'Open coast', blurb: 'The real Mekong coast: the sea climbs, the storms grow.', rise: 0.028, sink: 0.008, storm: 1.0, money: 140, score: 1 },
+  sinking: { name: 'Sinking delta', blurb: 'Too much groundwater pumped. The land drops fast.', rise: 0.032, sink: 0.013, storm: 1.12, money: 125, score: 1.35 },
+};
+
 // Cell: { e: elevation in metres above today's mean sea level, k: kind, s: stage/age,
 //         salt: seasons of salt left, sick: seasons of disease left, dmg: house damage 0..2, h: dike height }
-export function newGame(seed = 1) {
+export function newGame(seed = 1, coast = 'open') {
   const r = rng(seed);
+  const C = COASTS[coast] || COASTS.open;
   const cells = [];
   const river = 3 + Math.floor(r() * 6); // river column
   for (let z = 0; z < H; z++) {
@@ -44,7 +52,7 @@ export function newGame(seed = 1) {
       cells.push({ e: +e.toFixed(3), k: 'none', s: 0, salt: 0, sick: 0, dmg: 0, h: 0, river: x === river });
     }
   }
-  const g = { seed, season: 0, sea: 0, money: 140, hope: 70, cells, river, log: [], storms: [], over: null, stats: { built: {}, stormsSurvived: 0, housesLost: 0 } };
+  const g = { seed, coast: COASTS[coast] ? coast : 'open', season: 0, sea: 0, money: C.money, hope: 70, cells, river, log: [], storms: [], over: null, stats: { built: {}, stormsSurvived: 0, housesLost: 0 } };
   // village: a row of stilt houses on high ground, rice behind the shore
   const homes = [[2, 0], [5, 0], [8, 1], [3, 1], [10, 0], [6, 1]];
   for (const [x, z] of homes) {
@@ -62,19 +70,34 @@ export function newGame(seed = 1) {
   }
   g.rand = r;
   g.forecast = forecastFor(g);
+  g.hist = [snapshot(g)];
   return g;
 }
 
 export const isWet = (g) => g.season % 2 === 1; // odd seasons are the wet monsoon
 export const year = (g) => Math.floor(g.season / 2) + 1;
-const SEA_RISE = 0.028;
+const coastOf = (g) => COASTS[g.coast] || COASTS.open;
+
+// what the ending chart needs from each season: the sea, the shore land, the village ground
+export function snapshot(g) {
+  let shore = 0, n = 0, village = 0, vn = 0, mature = 0;
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+    const c = g.cells[idx(x, z)];
+    if (c.river) continue;
+    if (z >= 6 && z <= 9) { shore += c.e; n++; }
+    if (z <= 2) { village += c.e; vn++; }
+    if (c.k === 'mangrove' && c.s >= 3) mature++;
+  }
+  return { sea: +g.sea.toFixed(3), shore: +(shore / n).toFixed(3), village: +(village / vn).toFixed(3), mature, homes: g.cells.filter((c) => c.k === 'house').length };
+}
 
 export function forecastFor(g) {
   const wet = (g.season % 2) === 1;
   const p = g.season / (SEASONS - 1);
   // storms come every wet season and grow; dry seasons bring a king tide
-  if (wet) return { kind: 'storm', surge: +(1.0 + p * 1.8).toFixed(2), chance: Math.min(0.95, 0.55 + p * 0.45) };
-  return { kind: 'tide', surge: +(0.35 + p * 0.35).toFixed(2), chance: 1 };
+  const k = coastOf(g).storm;
+  if (wet) return { kind: 'storm', surge: +((1.0 + p * 1.8) * k).toFixed(2), chance: Math.min(0.95, (0.55 + p * 0.45) * (0.8 + 0.2 * k)) };
+  return { kind: 'tide', surge: +((0.35 + p * 0.35) * (0.7 + 0.3 * k)).toFixed(2), chance: 1 };
 }
 
 export function inRange(x, z) { return x >= 0 && z >= 0 && x < W && z < H; }
@@ -185,14 +208,15 @@ export function endSeason(g) {
   const fc = g.forecast;
 
   // 1. the sea and the land move
-  g.sea = +(g.sea + SEA_RISE).toFixed(3);
+  const CO = coastOf(g);
+  g.sea = +(g.sea + CO.rise).toFixed(3);
   let pumping = 0;
   for (const c of g.cells) if (c.k === 'pond') pumping++;
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
     const c = g.cells[idx(x, z)];
     const d = c.e - L0;
     // the delta sinks a little everywhere, more when shrimp farms pump groundwater
-    c.e -= 0.008 + pumping * 0.0012;
+    c.e -= CO.sink + pumping * 0.0012;
     // silt: the river mouth feeds nearby shallows, roots and reefs hold it
     if (d < 0.6) {
       let silt = 0;
@@ -333,6 +357,7 @@ export function endSeason(g) {
   if (housesLeft === 0) g.over = 'lost-homes';
   else if (g.hope <= 0) g.over = 'lost-hope';
   else if (g.season >= SEASONS) g.over = 'survived';
+  g.hist.push(snapshot(g));
   g.forecast = g.over ? null : forecastFor(g);
   rep.houses = housesLeft;
   g.storms.push(rep.storm ? rep.storm.surge : 0);
@@ -366,6 +391,6 @@ export function summary(g) {
     if (c.k === 'hall') halls++;
     if (c.e > g.sea) land++;
   }
-  const score = houses * 10 + halls * 25 + mature * 2 + Math.round(g.hope / 2) + land;
+  const score = Math.round((houses * 10 + halls * 25 + mature * 2 + Math.round(g.hope / 2) + land) * coastOf(g).score);
   return { score, halls, houses, mature, forest, ponds, dikes, land, hope: g.hope, money: g.money, season: g.season, sea: g.sea };
 }

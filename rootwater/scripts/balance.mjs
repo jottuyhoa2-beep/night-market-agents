@@ -34,7 +34,7 @@ for (const [name, play] of Object.entries(strategies)) {
   const res = { score: 0, survived: 0, homes: 0, hope: 0, money: 0, mature: 0, endSeason: 0 };
   const N = 30;
   for (let s = 1; s <= N; s++) {
-    const g = newGame(s);
+    const g = newGame(s, process.env.COAST || 'open');
     while (!g.over) { play(g); endSeason(g); }
     const sm = summary(g);
     if (g.over === 'survived') res.survived++;
