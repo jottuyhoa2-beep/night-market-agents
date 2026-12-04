@@ -1,7 +1,8 @@
 """Build the Kept demo video: 1920x1080 slides from screenshots + burned English subtitles.
-Usage: python3 make_video.py OUT.mp4 [narration.m4a]
-Without narration, each scene lasts its default duration (draft). With narration, the
-audio is laid under the slides (scene durations come from SCENES; adjust to the voice).
+Usage: python3 make_video.py OUT.mp4 [VOICE_DIR]
+Without narration, each scene lasts its default duration (draft). With VOICE_DIR holding
+doan-1.mp3 .. doan-9.mp3 (one clip per scene), each scene lasts max(default, clip + 1.2 s)
+and the clips are laid under their scenes, each starting 0.4 s into the scene.
 """
 import subprocess, sys, os, tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -87,13 +88,41 @@ def shot_slide(path):
     return img
 
 
+def clip_len(path):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path],
+                       capture_output=True, text=True, check=True)
+    return float(r.stdout.strip())
+
+
+LEAD = 0.4
+
+
+def build_audio(voice_dir, durations, tmp):
+    """One track: each clip delayed by LEAD and padded/trimmed to its scene length."""
+    cmd, parts = ['ffmpeg', '-y', '-loglevel', 'error'], []
+    for i, d in enumerate(durations):
+        cmd += ['-i', os.path.join(voice_dir, f'doan-{i + 1}.mp3')]
+        ms = int(LEAD * 1000)
+        parts.append(f'[{i}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms},apad,atrim=0:{d:.3f}[a{i}]')
+    chain = ';'.join(parts) + ';' + ''.join(f'[a{i}]' for i in range(len(durations))) + f'concat=n={len(durations)}:v=0:a=1,loudnorm=I=-16:TP=-1.5[out]'
+    out = os.path.join(tmp, 'voice.m4a')
+    subprocess.run(cmd + ['-filter_complex', chain, '-map', '[out]', '-c:a', 'aac', '-b:a', '160k', out], check=True)
+    return out
+
+
 def main():
     out = sys.argv[1]
-    audio = sys.argv[2] if len(sys.argv) > 2 else None
+    voice_dir = sys.argv[2] if len(sys.argv) > 2 else None
     tmp = tempfile.mkdtemp()
+    durations = [secs for _, secs, _ in SCENES]
+    audio = None
+    if voice_dir:
+        durations = [round(max(d, clip_len(os.path.join(voice_dir, f'doan-{i + 1}.mp3')) + LEAD + 0.8), 2)
+                     for i, d in enumerate(durations)]
+        audio = build_audio(voice_dir, durations, tmp)
     listing = []
     n = 0
-    for imgs, secs, text in SCENES:
+    for (imgs, _, text), secs in zip(SCENES, durations):
         per = secs / len(imgs)
         for spec in imgs:
             img = title_slide(spec) if spec.startswith('TITLE:') else shot_slide(spec)
@@ -107,10 +136,10 @@ def main():
     open(lst, 'w').write('\n'.join(listing) + '\n')
     cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst]
     if audio:
-        cmd += ['-i', audio, '-c:a', 'aac', '-b:a', '160k', '-shortest']
+        cmd += ['-i', audio, '-c:a', 'copy', '-shortest']
     cmd += ['-vf', 'fps=30,format=yuv420p', '-c:v', 'libx264', '-crf', '20', out]
     subprocess.run(cmd, check=True)
-    print('wrote', out, 'total', sum(s for _, s, _ in SCENES), 's')
+    print('wrote', out, 'scenes', durations, 'total', round(sum(durations), 1), 's')
 
 
 if __name__ == '__main__':
