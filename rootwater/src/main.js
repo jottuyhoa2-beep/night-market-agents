@@ -8,6 +8,8 @@ import { createWorld, VS } from './world.js';
 import { Board } from './board.js';
 import { Sound } from './audio.js';
 import { ICONS, STAR } from './icons.js';
+import { pickLetter } from './letters.js';
+import { startPlatform, markReady, unlock, submitScore, topScores } from './platform.js';
 import { COASTS, newGame, endSeason, canBuild, build, previewDamage, summary, TOOLS, COST, W, H, idx, isWet, year, SEASONS } from './core/sim.js';
 
 const $ = (s) => document.querySelector(s);
@@ -16,6 +18,7 @@ document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = ICONS[e
 const world = createWorld($('#c'));
 const board = new Board(world);
 const sound = new Sound();
+startPlatform(sound);
 
 let g = newGame(Math.floor(Math.random() * 1e6));
 board.sync(g);
@@ -25,7 +28,7 @@ let hover = null;
 let riskOn = false;
 let lastReport = null;
 
-const TOOL_ORDER = ['mangrove', 'oyster', 'rice', 'pond', 'dike', 'hall', 'restore'];
+const TOOL_ORDER = ['mangrove', 'oyster', 'rice', 'mixed', 'pond', 'dike', 'sluice', 'hall', 'restore'];
 
 // ---------- camera ----------
 const cam = { yaw: 0.0, tyaw: 0.0, dist: 17, tdist: 17, pitch: 0.82, tpitch: 0.82, orbit: true, target: new THREE.Vector3(0, 0, -0.8) };
@@ -52,7 +55,12 @@ function renderCoasts() {
 }
 renderCoasts();
 
+TIPS[6] = 'Each dry season <b>salt water creeps up the river</b> a little further and spoils rice beside it. A <b>sluice gate</b> across the river keeps it out upstream. <b>Rice and shrimp</b> fields do not mind salt.';
+
+let lettersSeen = new Set();
+
 function startGame() {
+  lettersSeen = new Set();
   sound.start();
   g = newGame(Math.floor(Math.random() * 1e6), coast);
   board.sync(g);
@@ -88,6 +96,9 @@ function updateHUD() {
     $('#fc-title').className = 'fc-title' + (fc.kind === 'storm' ? ' storm' : '');
     const harm = pd.houses ? `<b>${pd.houses} home${pd.houses > 1 ? 's' : ''}</b> would flood` : 'No homes would flood';
     $('#fc-body').innerHTML = `Surge about <b>${fc.surge.toFixed(1)} m</b>, chance ${Math.round(fc.chance * 100)}%.<br>${harm}${pd.rice ? `, and ${pd.rice} rice field${pd.rice > 1 ? 's' : ''}` : ''}.`;
+    if (fc.salt != null) {
+      $('#fc-body').innerHTML += `<br><span class="salt">Salt water will creep ${H - fc.salt} rows up the river.</span> ${pd.saltRice ? `<b>${pd.saltRice} rice field${pd.saltRice > 1 ? 's' : ''}</b> would be spoiled.` : 'No rice fields in its way.'}`;
+    }
     if (riskOn) board.showRisk(pd);
   }
   const tip = TIPS[g.season];
@@ -115,7 +126,7 @@ function setRisk(on) {
 }
 
 // ---------- describing a cell ----------
-const KIND = { none: 'Open ground', house: 'Stilt house', rice: 'Rice field', pond: 'Shrimp pond', dike: 'Concrete dike', oyster: 'Oyster reef', mangrove: 'Mangroves', hall: 'Community house' };
+const KIND = { none: 'Open ground', house: 'Stilt house', rice: 'Rice field', mixed: 'Rice and shrimp field', sluice: 'Salt sluice gate', pond: 'Shrimp pond', dike: 'Concrete dike', oyster: 'Oyster reef', mangrove: 'Mangroves', hall: 'Community house' };
 function describe(x, z) {
   const c = g.cells[idx(x, z)];
   const d = c.e - g.sea;
@@ -182,7 +193,17 @@ async function nextSeason() {
   world.setLook(isWet(g) ? 'wet' : 'dry');
   sound.weather(isWet(g) ? 'wet' : 'dry');
   if (rep.housesLost) sound.sad(); else if (rep.income > 0) sound.coin();
+  checkSeasonAchievements(rep);
   showReport(rep, wasWet);
+}
+
+function checkSeasonAchievements(rep) {
+  const sm = summary(g);
+  if (rep.storm && rep.storm.kind === 'storm' && !rep.housesHit) unlock('storm_dry');
+  if (sm.mature >= 12) unlock('storks_return');
+  if (sm.mature >= 30) unlock('forest_again');
+  if (rep.events.some((e) => e.includes('new family'))) unlock('family_returns');
+  if (g.cells.some((c) => c.k === 'sluice') && rep.saltRows && !rep.salted && g.cells.some((c) => c.k === 'rice')) unlock('fresh_water');
 }
 
 function animateSurge(st, dur) {
@@ -233,7 +254,8 @@ function showReport(rep, wasWet) {
   if (rep.died) ev.push(`<p>${rep.died} young stand${rep.died > 1 ? 's were' : ' was'} lost to the water.</p>`);
   for (const e of new Set(rep.events)) ev.push(`<p>${e}</p>`);
   ev.push(`<p>Hope ${rep.hope >= 0 ? 'rose' : 'fell'} by ${Math.abs(rep.hope)}. The sea is now ${g.sea.toFixed(2)} m higher than when you began.</p>`);
-  $('#r-events').innerHTML = ev.join('');
+  const note = pickLetter(rep, { ...summary(g), sea: g.sea, money: g.money }, lettersSeen);
+  $('#r-events').innerHTML = ev.join('') + (note ? `<blockquote class="note">“${note.text}”<cite>${note.who}</cite></blockquote>` : '');
   $('#btn-next').textContent = g.over ? 'See how it ended' : 'Next season';
   $('#report').classList.remove('hidden');
   updateHUD();
@@ -280,6 +302,13 @@ function showEnding() {
   if (!prev || sm.score > prev.score) { best[g.coast] = { score: sm.score, stars }; store.set('rw-best', best); }
   $('#e-coast').textContent = `${COASTS[g.coast].name}${prev && sm.score > prev.score ? ' · new best!' : prev ? ` · best ${prev.score}` : ''}`;
   renderCoasts();
+  if (g.over === 'survived') {
+    unlock('twelve_years');
+    if (stars === 3) unlock('three_stars');
+    if (g.coast === 'sinking') unlock('sinking_survived');
+    if (!g.stats.built.dike) unlock('no_concrete');
+  }
+  showBoard(sm.score, stars);
   $('#e-stats').innerHTML = [
     ['Homes', sm.houses], ['Grown mangroves', sm.mature], ['Community houses', sm.halls],
     ['Hope', sm.hope], ['Seasons', `${g.season} / ${SEASONS}`], ['Score', sm.score],
@@ -289,6 +318,16 @@ function showEnding() {
   cam.orbit = true;
   cam.tpitch = 0.62;
   cam.tdist = 18;
+}
+
+async function showBoard(score, stars) {
+  const el = $('#e-board');
+  el.innerHTML = '';
+  const key = `score_${g.coast}`;
+  await submitScore(key, score, { mode: g.coast, label: `${stars} star${stars === 1 ? '' : 's'}` });
+  const top = await topScores(key);
+  if (!top || !top.length || mode !== 'ending') return;
+  el.innerHTML = `<h4>Best villages on the ${COASTS[g.coast].name.toLowerCase()}</h4>` + top.map((e) => `<div class="${e.isMe ? 'me' : ''}"><span>${e.rank}. ${String(e.name ?? 'A keeper').replace(/[<>&]/g, '')}</span><b>${e.score}</b></div>`).join('');
 }
 
 // the story of the twelve years: the sea climbing against the shore and the village ground
@@ -438,6 +477,7 @@ function frame() {
 board.ambient(g);
 toTitle();
 frame();
+requestAnimationFrame(() => markReady());
 
 window.__rw = { board, world, get g() { return g; }, get mode() { return mode; }, startGame, nextSeason, afterReport, place, setTool: (t) => { tool = t; renderToolbar(); },
   cellScreen(x, z) { const v = new THREE.Vector3(x - (W - 1) / 2, Math.max(g.cells[idx(x, z)].e, g.sea) * VS, z - (H - 1) / 2); v.project(world.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; } };

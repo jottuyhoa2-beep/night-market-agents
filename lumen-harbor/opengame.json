@@ -15,5 +15,73 @@
   "requires": {
     "renderer": "webgl2",
     "desktopOnly": true
-  }
+  },
+  "leaderboards": [
+    {
+      "key": "endless_streak",
+      "order": "desc",
+      "label": "Endless tides streak",
+      "min": 0,
+      "max": 500
+    },
+    {
+      "key": "stars",
+      "order": "desc",
+      "label": "Stars earned",
+      "min": 0,
+      "max": 96
+    }
+  ],
+  "achievements": [
+    {
+      "id": "first_light",
+      "title": "First light",
+      "description": "Guide your first boat home."
+    },
+    {
+      "id": "calm_bay",
+      "title": "Calm Bay",
+      "description": "Bring home every boat in Calm Bay."
+    },
+    {
+      "id": "lantern_glass",
+      "title": "Lantern Glass",
+      "description": "Bring home every boat in Lantern Glass."
+    },
+    {
+      "id": "prism_reef",
+      "title": "Prism Reef",
+      "description": "Bring home every boat in Prism Reef."
+    },
+    {
+      "id": "whirlpool_night",
+      "title": "Whirlpool Night",
+      "description": "Bring home every boat in Whirlpool Night."
+    },
+    {
+      "id": "keepers_best",
+      "title": "The keeper's best",
+      "description": "Earn three stars on every night of a chapter."
+    },
+    {
+      "id": "every_night",
+      "title": "Every sail glowing",
+      "description": "Finish all 32 nights."
+    },
+    {
+      "id": "tonights_tide",
+      "title": "Tonight's tide",
+      "description": "Solve the nightly tide."
+    },
+    {
+      "id": "endless_5",
+      "title": "Five tides",
+      "description": "Reach a streak of 5 in Endless tides."
+    },
+    {
+      "id": "endless_10",
+      "title": "Ten tides",
+      "description": "Reach a streak of 10 in Endless tides."
+    }
+  ]
 }

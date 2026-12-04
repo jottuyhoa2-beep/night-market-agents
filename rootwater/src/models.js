@@ -229,3 +229,71 @@ export function makeBird() {
   g.userData = { wl, wr };
   return g;
 }
+
+// a concrete sluice gate across the river, with a steel gate leaf and a walkway
+export function makeSluice(h) {
+  const g = new THREE.Group();
+  for (const sx of [-0.46, 0.46]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, 0.5), MAT.concrete);
+    p.position.set(sx, h / 2, 0);
+    p.castShadow = true; p.receiveShadow = true;
+    g.add(p);
+  }
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.8, h * 0.82, 0.06), std(0x51606a, { metalness: 0.5, roughness: 0.45 }));
+  leaf.position.set(0, h * 0.41, 0.05);
+  leaf.castShadow = true;
+  g.add(leaf);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.06, 0.6), std(0x7c7a75));
+  deck.position.y = h + 0.03;
+  deck.castShadow = true;
+  g.add(deck);
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.015, 6, 16), std(0xc8462c));
+  wheel.position.set(0, h + 0.17, 0);
+  g.add(wheel);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 6), std(0x3a3a3a));
+  post.position.set(0, h + 0.1, 0);
+  g.add(post);
+  return g;
+}
+
+// rice and shrimp on one field: flooded paddy, green rice in the rains, open water in the dry season
+export function makeMixed(riceGeo, wet) {
+  const g = new THREE.Group();
+  const bank = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.1, 0.96), std(0x7d6440));
+  g.add(bank);
+  const water = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.11, 0.84), new THREE.MeshStandardMaterial({ color: 0x5a7a58, roughness: 0.25, metalness: 0.05 }));
+  water.position.y = 0.004;
+  g.add(water);
+  if (wet) {
+    const r = new THREE.Mesh(riceGeo, MAT.rice);
+    r.scale.set(0.9, 0.8, 0.9);
+    r.position.y = 0.04;
+    r.castShadow = true;
+    g.add(r);
+  } else {
+    // bamboo shrimp trap stakes
+    for (let i = 0; i < 4; i++) {
+      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 5), MAT.wood);
+      s.position.set(-0.25 + i * 0.17, 0.1, 0.18 - (i % 2) * 0.3);
+      g.add(s);
+    }
+  }
+  return g;
+}
+
+// a villager in a conical leaf hat
+const SHIRTS = [0x2f5d8a, 0xb2452f, 0xe6dcc4, 0x3e6b3a, 0x7a4a7e, 0xc79a3a];
+export function makePerson(rnd = Math.random) {
+  const g = new THREE.Group();
+  const shirt = std(SHIRTS[Math.floor(rnd() * SHIRTS.length)]);
+  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.08, 6), std(0x2b2620));
+  legs.position.y = 0.04;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.09, 7), shirt);
+  body.position.y = 0.125;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), std(0xc89a72));
+  head.position.y = 0.19;
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.04, 12), std(0xe2cf96, { flatShading: true }));
+  hat.position.y = 0.215;
+  for (const m of [legs, body, head, hat]) { m.castShadow = true; g.add(m); }
+  return g;
+}

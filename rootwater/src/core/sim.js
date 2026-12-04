@@ -5,14 +5,16 @@ export const W = 12;
 export const H = 14;
 export const SEASONS = 24;
 
-export const COST = { mangrove: 20, oyster: 40, rice: 25, pond: 30, dike: 80, hall: 120, restore: 15 };
+export const COST = { mangrove: 20, oyster: 40, rice: 25, mixed: 30, pond: 30, dike: 80, sluice: 90, hall: 120, restore: 15 };
 
 export const TOOLS = {
   mangrove: { name: 'Mangrove seedlings', cost: COST.mangrove, help: 'Plant on mud near the waterline. They grow, trap silt and break waves.' },
   oyster: { name: 'Oyster reef', cost: COST.oyster, help: 'Lay in shallow sea. Softens waves and lets silt settle behind it.' },
   rice: { name: 'Rice field', cost: COST.rice, help: 'Steady food and money on dry land, unless salt water floods it.' },
+  mixed: { name: 'Rice and shrimp', cost: COST.mixed, help: 'Rice in the rains, shrimp in the salty dry season. Earns less than rice, but salt cannot ruin it.' },
   pond: { name: 'Shrimp pond', cost: COST.pond, help: 'Big money at first. Clears the forest, pumps groundwater and falls sick.' },
   dike: { name: 'Concrete dike', cost: COST.dike, help: 'Stops waves cold, until a storm is taller than it. The sea scours its foot.' },
+  sluice: { name: 'Salt sluice gate', cost: COST.sluice, help: 'Build across the river. Keeps dry-season salt out of fields upstream, but holds back some river silt.' },
   hall: { name: 'Community house', cost: COST.hall, help: 'A school, a clinic, a place to meet. Raises hope every season.' },
   restore: { name: 'Restore', cost: COST.restore, help: 'Break a pond or a dike back into open mud.' },
 };
@@ -97,7 +99,7 @@ export function forecastFor(g) {
   // storms come every wet season and grow; dry seasons bring a king tide
   const k = coastOf(g).storm;
   if (wet) return { kind: 'storm', surge: +((1.0 + p * 1.8) * k).toFixed(2), chance: Math.min(0.95, (0.55 + p * 0.45) * (0.8 + 0.2 * k)) };
-  return { kind: 'tide', surge: +((0.35 + p * 0.35) * (0.7 + 0.3 * k)).toFixed(2), chance: 1 };
+  return { kind: 'tide', surge: +((0.35 + p * 0.35) * (0.7 + 0.3 * k)).toFixed(2), chance: 1, salt: Math.max(0, H - 1 - Math.round((5 + p * 9) * k)) };
 }
 
 export function inRange(x, z) { return x >= 0 && z >= 0 && x < W && z < H; }
@@ -107,14 +109,20 @@ export function canBuild(g, tool, x, z) {
   const c = g.cells[idx(x, z)];
   const L = g.sea;
   if (c.k === 'house') return 'Someone lives here';
-  if (tool === 'restore') return c.k === 'pond' || c.k === 'dike' || c.k === 'rice' ? null : 'Nothing to restore here';
+  if (tool === 'restore') return ['pond', 'dike', 'rice', 'mixed', 'sluice'].includes(c.k) ? null : 'Nothing to restore here';
   if (c.k !== 'none') return 'This ground is already used';
+  if (tool === 'sluice') {
+    if (!c.river) return 'A sluice gate goes across the river';
+    if (g.money < COST[tool]) return 'Not enough money';
+    return z >= 1 && z <= 9 ? null : 'Too far out to sea for a gate';
+  }
   if (c.river) return 'The river must keep flowing';
   if (g.money < COST[tool]) return 'Not enough money';
   const d = c.e - L;
   if (tool === 'mangrove') return d >= -0.7 && d <= 0.6 ? null : d < -0.7 ? 'Too deep for seedlings' : 'Too high and dry for mangroves';
   if (tool === 'oyster') return d < -0.3 && d >= -1.8 ? null : d >= -0.3 ? 'Oysters need water over them' : 'Too deep for a reef';
   if (tool === 'rice') return d > 0.35 ? null : 'Too low: the tide would salt it';
+  if (tool === 'mixed') return d > 0.2 ? null : 'Too low: the tide would drown it';
   if (tool === 'pond') return d > -0.3 && d < 1.2 ? null : 'Ponds need low, flat land';
   if (tool === 'dike') return d > -0.5 ? null : 'Too deep to build a dike';
   if (tool === 'hall') return d > 0.8 ? null : 'Build it on high, safe ground';
@@ -195,7 +203,24 @@ export function previewDamage(g, surge) {
     if (c.k === 'house' && f.depth[i] > 0.05) houses++;
     if (c.k === 'rice' && f.depth[i] > 0.02) rice++;
   }
-  return { ...f, houses, rice };
+  const salt = saltMap(g, g.forecast && g.forecast.salt);
+  let saltRice = 0;
+  for (let i = 0; i < W * H; i++) if (salt[i] && g.cells[i].k === 'rice' && f.depth[i] <= 0.02) saltRice++;
+  return { ...f, houses, rice, salt, saltRice };
+}
+
+// Dry-season salt: the sea pushes up the river to row `front`, into fields beside it,
+// unless a sluice gate stands across the river further downstream.
+export function saltMap(g, front) {
+  const m = new Uint8Array(W * H);
+  if (front == null) return m;
+  let gate = -1;
+  for (let z = 0; z < H; z++) if (g.cells[idx(g.river, z)].k === 'sluice') gate = Math.max(gate, z);
+  for (let z = Math.max(0, front); z < H; z++) {
+    if (gate >= 0 && z < gate) continue;
+    for (let x = 0; x < W; x++) if (Math.abs(x - g.river) <= 2 && g.cells[idx(x, z)].e - g.sea > -0.2) m[idx(x, z)] = 1;
+  }
+  return m;
 }
 
 const nbrs = (x, z) => [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]].filter(([a, b]) => inRange(a, b));
@@ -211,6 +236,7 @@ export function endSeason(g) {
   const CO = coastOf(g);
   g.sea = +(g.sea + CO.rise).toFixed(3);
   let pumping = 0;
+  const gated = g.cells.some((c) => c.k === 'sluice');
   for (const c of g.cells) if (c.k === 'pond') pumping++;
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
     const c = g.cells[idx(x, z)];
@@ -221,7 +247,7 @@ export function endSeason(g) {
     if (d < 0.6) {
       let silt = 0;
       const mouthDist = Math.abs(x - g.river) + Math.max(0, 8 - z) * 0.5;
-      silt += Math.max(0, 0.03 - mouthDist * 0.004);
+      silt += Math.max(0, 0.03 - mouthDist * 0.004) * (gated ? 0.5 : 1);
       if (c.k === 'mangrove') silt += 0.012 + c.s * 0.01;
       for (const [a, b] of nbrs(x, z)) {
         const n = g.cells[idx(a, b)];
@@ -295,6 +321,16 @@ export function endSeason(g) {
     if (fc.kind === 'storm') g.stats.stormsSurvived++;
   }
 
+  // 3b. salt creeps up the river in the dry season
+  if (fc.salt != null) {
+    const sm = saltMap(g, fc.salt);
+    let n = 0;
+    for (let i = 0; i < W * H; i++) if (sm[i] && g.cells[i].k === 'rice') { if (!g.cells[i].salt) n++; g.cells[i].salt = Math.max(g.cells[i].salt, 2); }
+    rep.saltRows = H - fc.salt;
+    rep.salted = n;
+    if (n) rep.events.push(`Salt water crept up the river and spoiled ${n} rice field${n > 1 ? 's' : ''}.`);
+  }
+
   // 4. disease in crowded ponds
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
     const c = g.cells[idx(x, z)];
@@ -314,6 +350,8 @@ export function endSeason(g) {
   for (const c of g.cells) {
     if (c.k === 'house') houses++;
     if (c.k === 'dike') dikeCost += 3;
+    if (c.k === 'sluice') dikeCost += 2;
+    if (c.k === 'mixed') rice += 5;
     if (c.k === 'hall') halls++;
     if (c.k === 'rice' && !c.salt) rice += isWet(g) ? 7 : 5;
     if (c.k === 'pond' && !c.sick) pond += Math.max(8, 34 - c.s * 2);

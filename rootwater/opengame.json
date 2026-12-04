@@ -15,5 +15,75 @@
   "requires": {
     "renderer": "webgl2",
     "desktopOnly": true
-  }
+  },
+  "leaderboards": [
+    {
+      "key": "score_bay",
+      "order": "desc",
+      "label": "Score, Sheltered bay",
+      "min": 0,
+      "max": 2000
+    },
+    {
+      "key": "score_open",
+      "order": "desc",
+      "label": "Score, Open coast",
+      "min": 0,
+      "max": 2000
+    },
+    {
+      "key": "score_sinking",
+      "order": "desc",
+      "label": "Score, Sinking delta",
+      "min": 0,
+      "max": 2000
+    }
+  ],
+  "achievements": [
+    {
+      "id": "storm_dry",
+      "title": "Dry floors",
+      "description": "Come through a monsoon storm with every home dry."
+    },
+    {
+      "id": "storks_return",
+      "title": "The storks return",
+      "description": "Grow 12 mangrove stands into forest."
+    },
+    {
+      "id": "forest_again",
+      "title": "A forest again",
+      "description": "Grow 30 mangrove stands into forest."
+    },
+    {
+      "id": "family_returns",
+      "title": "Coming home",
+      "description": "A new family builds a house in the village."
+    },
+    {
+      "id": "fresh_water",
+      "title": "Sweet water",
+      "description": "Keep every rice field fresh through a salty dry season with a sluice gate."
+    },
+    {
+      "id": "twelve_years",
+      "title": "Twelve years",
+      "description": "See the village through all twelve years."
+    },
+    {
+      "id": "three_stars",
+      "title": "Roots",
+      "description": "Finish with three stars."
+    },
+    {
+      "id": "sinking_survived",
+      "title": "Against the sinking",
+      "description": "Survive twelve years on the Sinking delta."
+    },
+    {
+      "id": "no_concrete",
+      "title": "No concrete",
+      "description": "Survive twelve years without building a single dike."
+    }
+  ]
 }

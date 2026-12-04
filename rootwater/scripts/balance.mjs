@@ -22,6 +22,13 @@ const strategies = {
     for (const [x, z] of cellsBy(g, 'rice', landFirst).slice(0, 2)) if (g.money >= 45) build(g, 'rice', x, z);
     for (const [x, z] of cellsBy(g, 'mangrove', seaFirst)) if (g.money >= 20) build(g, 'mangrove', x, z);
   },
+  saltwise: (g) => {
+    halls(g);
+    if (g.season >= 6 && !g.cells.some((c) => c.k === 'sluice')) for (const [x, z] of cellsBy(g, 'sluice', seaFirst).slice(0, 1)) if (g.money >= 110) build(g, 'sluice', x, z);
+    for (const [x, z] of cellsBy(g, 'mixed', landFirst).slice(0, 2)) if (g.money >= 50) build(g, 'mixed', x, z);
+    for (const [x, z] of cellsBy(g, 'oyster', seaFirst).slice(0, 1)) if (g.money >= 70) build(g, 'oyster', x, z);
+    for (const [x, z] of cellsBy(g, 'mangrove', seaFirst)) if (g.money >= 25) build(g, 'mangrove', x, z);
+  },
   balanced: (g) => {
     halls(g);
     for (const [x, z] of cellsBy(g, 'rice', landFirst).slice(0, 2)) if (g.money >= 45) build(g, 'rice', x, z);

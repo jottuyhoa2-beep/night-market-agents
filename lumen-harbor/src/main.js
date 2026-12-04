@@ -9,6 +9,7 @@ import { hint as findHint, solve } from './core/solver.js';
 import { deserializeState } from './core/generate.js';
 import CHAPTERS from './levels.json';
 import { ICONS, STAR } from './icons.js';
+import { startPlatform, markReady, unlock, submitScore } from './platform.js';
 import '@fontsource/cormorant-garamond/500.css';
 import '@fontsource/cormorant-garamond/600.css';
 import '@fontsource/alegreya-sans/400.css';
@@ -18,6 +19,7 @@ const $ = (s) => document.querySelector(s);
 document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = ICONS[el.dataset.icon]));
 const world = createWorld($('#c'));
 const sound = new Sound();
+startPlatform(sound);
 const lanterns = makeSkyLanterns(260);
 world.scene.add(lanterns);
 
@@ -273,12 +275,19 @@ function onWin() {
     if (current.daily) { progress.daily[current.dailyKey] = Math.max(progress.daily[current.dailyKey] || 0, stars); }
     else { endless.streak++; progress.endlessBest = Math.max(progress.endlessBest, endless.streak); }
     save();
+    if (current.daily) unlock('tonights_tide');
+    else {
+      if (endless.streak >= 5) unlock('endless_5');
+      if (endless.streak >= 10) unlock('endless_10');
+      submitScore('endless_streak', endless.streak, { mode: 'endless' });
+    }
     $('#win-title').textContent = current.daily ? "Tonight's fleet is home" : 'The fleet is home';
     $('#win-text').textContent = current.daily ? 'A new tide comes in tomorrow night.' : `Streak ${endless.streak} · best ${progress.endlessBest}`;
     $('#btn-next').textContent = current.daily ? 'Endless tides' : 'Next tide';
   } else {
     progress.stars[current.id] = Math.max(progress.stars[current.id] || 0, stars);
     save();
+    checkAchievements();
     const i = ALL.findIndex((l) => l.id === current.id);
     next = ALL[i + 1] || null;
     const lit = current.entities.filter((e) => e.t === 'ship').length;
@@ -291,6 +300,19 @@ function onWin() {
   winNext = next;
 }
 let winNext = null;
+
+const CH_IDS = ['calm_bay', 'lantern_glass', 'prism_reef', 'whirlpool_night'];
+function checkAchievements() {
+  unlock('first_light');
+  CHAPTERS.forEach((ch, ci) => {
+    const ids = ALL.filter((l) => l.ci === ci).map((l) => l.id);
+    if (ids.every((id) => progress.stars[id])) unlock(CH_IDS[ci]);
+    if (ids.every((id) => progress.stars[id] === 3)) unlock('keepers_best');
+  });
+  if (ALL.every((l) => progress.stars[l.id])) unlock('every_night');
+  const total = Object.values(progress.stars).reduce((a, b) => a + b, 0);
+  submitScore('stars', total, { label: `${Object.keys(progress.stars).length} nights` });
+}
 let lanternBoost = 0;
 
 function goNext() {
@@ -524,5 +546,6 @@ function frame() {
 
 toTitle();
 frame();
+requestAnimationFrame(() => markReady());
 window.__lh = {
   cellScreen(x, y) { const v = board.cellToWorld(x, y); v.y = 0.1; v.project(world.camera); return { x: (v.x + 1) / 2 * window.innerWidth, y: (1 - v.y) / 2 * window.innerHeight }; }, get state() { return state; }, get current() { return current; }, get mode() { return mode; }, ALL, clickCell, act, startLevel, applyState: (s) => applyState(s), solutionOf: () => solution, buildMap };

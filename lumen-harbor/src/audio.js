@@ -6,6 +6,8 @@ export class Sound {
   constructor() {
     this.ctx = null;
     this.on = true;
+    this.hostMuted = false;
+    this.paused = false;
     try { this.on = localStorage.getItem('lh-sound') !== 'off'; } catch (e) {}
   }
   start() {
@@ -14,7 +16,7 @@ export class Sound {
     if (!AC) return;
     const ctx = (this.ctx = new AC());
     this.master = ctx.createGain();
-    this.master.gain.value = this.on ? 0.8 : 0;
+    this.master.gain.value = this.level();
     this.master.connect(ctx.destination);
     // a simple echo for space
     this.delay = ctx.createDelay(1.5);
@@ -33,8 +35,12 @@ export class Sound {
   setOn(v) {
     this.on = v;
     try { localStorage.setItem('lh-sound', v ? 'on' : 'off'); } catch (e) {}
-    if (this.master) this.master.gain.setTargetAtTime(v ? 0.8 : 0, this.ctx.currentTime, 0.1);
-  }
+    this.apply();
+  }  level() { return this.on && !this.hostMuted && !this.paused ? 0.8 : 0; }
+  apply() { if (this.master) this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.1); }
+  setHost(m) { this.hostMuted = m; this.apply(); }
+  setPaused(p) { this.paused = p; this.apply(); }
+
   sea() {
     const ctx = this.ctx;
     const len = ctx.sampleRate * 4;

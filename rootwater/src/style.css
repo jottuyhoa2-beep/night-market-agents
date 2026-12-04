@@ -61,7 +61,7 @@ h1 { font-family: var(--display); font-size: clamp(64px, 10vw, 140px); margin: 0
 #tip { position: absolute; top: 96px; left: 16px; width: 400px; background: rgba(40, 52, 28, 0.85); border: 1px solid rgba(168, 214, 122, 0.45); border-radius: 14px; padding: 12px 16px; font-size: 16px; line-height: 1.45; }
 #tip b { color: var(--green); }
 #toolbar { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
-.tool { position: relative; width: 104px; padding: 8px 6px 7px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); text-align: center; font-size: 14px; line-height: 1.15; }
+.tool { position: relative; width: 94px; padding: 8px 6px 7px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); text-align: center; font-size: 14px; line-height: 1.15; }
 .tool svg { width: 30px; height: 30px; margin: 0 auto 3px; color: #ffe7b8; }
 .tool .cost { display: block; color: var(--gold); font-size: 14px; margin-top: 2px; }
 .tool .k { position: absolute; top: 5px; left: 7px; font-size: 11px; color: var(--dim); }
@@ -99,7 +99,7 @@ h1 { font-family: var(--display); font-size: clamp(64px, 10vw, 140px); margin: 0
 #e-stats b { display: block; font-size: 22px; color: var(--ink); }
 
 @media (max-width: 1200px) {
-  .tool { width: 88px; font-size: 13px; }
+  .tool { width: 80px; font-size: 12.5px; }
   #forecast { width: 270px; }
   #tip { width: 330px; }
 }
@@ -125,3 +125,12 @@ h1 { font-family: var(--display); font-size: clamp(64px, 10vw, 140px); margin: 0
 #e-chart .legend { display: flex; justify-content: center; gap: 6px 16px; flex-wrap: wrap; font-size: 12.5px; opacity: 0.85; }
 #e-chart .legend .k { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
 .legend .k.sea { background: #5fa8c8; } .legend .k.shore { background: #b38a52; } .legend .k.village { background: #8fbf4a; }
+#fc-body .salt { color: #f0b860; }
+#r-events .note { margin: 14px 0 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: rgba(255, 240, 210, 0.06); border-radius: 0 10px 10px 0; font-family: var(--display); font-style: italic; font-size: 18px; line-height: 1.4; color: #fff3dc; }
+#r-events .note cite { display: block; margin-top: 6px; font-family: var(--font); font-style: normal; font-size: 13px; color: var(--gold); opacity: 0.85; }
+#e-board:empty { display: none; }
+#e-board { margin: 10px 0 0; font-size: 14px; }
+#e-board h4 { margin: 0 0 4px; font-family: var(--display); font-size: 17px; color: var(--gold); font-weight: 600; text-align: center; }
+#e-board div { display: flex; justify-content: space-between; padding: 2px 10px; border-radius: 6px; }
+#e-board div.me { background: rgba(168, 214, 122, 0.16); }
+#ending .panel, #report .panel { max-height: 96vh; overflow-y: auto; }

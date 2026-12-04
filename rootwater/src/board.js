@@ -142,7 +142,7 @@ export class Board {
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
       const i = idx(x, z);
       const c = g.cells[i];
-      const sig = c.k + (c.k === 'dike' ? c.h.toFixed(1) : '') + (c.k === 'pond' ? (c.sick ? 's' : 'ok') : '') + (c.k === 'rice' ? (c.salt ? 's' : 'ok') : '') + (c.k === 'house' ? c.dmg : '');
+      const sig = c.k + (c.k === 'dike' ? c.h.toFixed(1) : '') + (c.k === 'pond' ? (c.sick ? 's' : 'ok') : '') + (c.k === 'rice' ? (c.salt ? 's' : 'ok') : '') + (c.k === 'house' ? c.dmg : '') + (c.k === 'mixed' ? g.season % 2 : '') + (c.k === 'sluice' ? g.sea.toFixed(1) : '');
       const base = cellWorld(x, z);
       const y = c.e * VS;
       if (this.cellSig[i] === sig && this.cellObj[i]) { this.cellObj[i].position.y = this.cellObj[i].userData.yOff + y; continue; }
@@ -155,6 +155,8 @@ export class Board {
       else if (c.k === 'oyster') o = M.makeOyster(rnd);
       else if (c.k === 'pond') { o = M.makePond(); if (c.sick) o.userData.water.material = M.MAT.pondSick; }
       else if (c.k === 'dike') o = M.makeDike(c.h * VS);
+      else if (c.k === 'sluice') o = M.makeSluice(Math.max(0.3, (g.sea + 1.3 - c.e) * VS));
+      else if (c.k === 'mixed') o = M.makeMixed(this.riceGeo, g.season % 2 === 1);
       else if (c.k === 'rice') {
         o = new THREE.Mesh(this.riceGeo, c.salt ? M.MAT.riceSalt : g.season % 2 ? M.MAT.rice : M.MAT.riceGold);
         o.castShadow = true;
@@ -227,6 +229,9 @@ export class Board {
         const danger = c.k === 'house' || c.k === 'hall' || c.k === 'rice';
         m.material.color.set(danger ? 0xff4a3a : 0x3fa0ff);
         m.material.opacity = Math.min(0.75, 0.25 + d * 0.6);
+      } else if (land && preview.salt && preview.salt[i]) {
+        m.material.color.set(c.k === 'rice' ? 0xffa21f : 0xe8d27a);
+        m.material.opacity = c.k === 'rice' ? 0.6 : 0.22;
       } else if (!land) {
         // show wave energy over water as a faint blue to white
         m.material.color.setRGB(0.3 + preview.E[i] * 0.7, 0.5 + preview.E[i] * 0.5, 1);
@@ -272,6 +277,47 @@ export class Board {
       this.world.scene.add(b);
     }
     while (this.birds.length > wantBirds) this.world.scene.remove(this.birds.pop());
+    // villagers walk between homes and fields
+    if (!this.people) this.people = [];
+    const homes = g.cells.filter((c) => c.k === 'house').length;
+    const wantPeople = Math.min(12, homes + 2);
+    while (this.people.length < wantPeople) {
+      const p = M.makePerson(seeded(this.people.length * 13 + 5));
+      p.userData = { from: null, to: null, t: 1, wait: Math.random() * 3 };
+      this.people.push(p);
+      this.world.scene.add(p);
+    }
+    while (this.people.length > wantPeople) this.world.scene.remove(this.people.pop());
+    this.spots = [];
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+      const c = g.cells[idx(x, z)];
+      if (['house', 'rice', 'mixed', 'hall', 'pond'].includes(c.k) && c.e - g.sea > 0.2) this.spots.push(cellWorld(x, z));
+    }
+    for (const p of this.people) p.userData.t = 1;
+  }
+
+  walkPeople(g, dt) {
+    if (!this.people || !this.spots || !this.spots.length) return;
+    const stormy = this.surge.some((v) => v > 0.05);
+    for (const p of this.people) {
+      const u = p.userData;
+      p.visible = !stormy;
+      if (stormy) continue;
+      if (u.t >= 1) {
+        u.wait -= dt;
+        if (u.wait > 0 && u.to) continue;
+        u.from = u.to ? u.to.clone() : this.spots[Math.floor(Math.random() * this.spots.length)].clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6));
+        u.to = this.spots[Math.floor(Math.random() * this.spots.length)].clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6));
+        u.len = Math.max(0.3, u.from.distanceTo(u.to));
+        u.t = 0;
+        u.wait = 1 + Math.random() * 4;
+      }
+      u.t = Math.min(1, u.t + dt * 0.32 / u.len);
+      const x = u.from.x + (u.to.x - u.from.x) * u.t, z = u.from.z + (u.to.z - u.from.z) * u.t;
+      const e = sampleField(this.elev, x, z, outsideElevation);
+      p.position.set(x, Math.max(e, g.sea) * VS + Math.abs(Math.sin(u.t * u.len * 22)) * 0.012, z);
+      p.rotation.y = Math.atan2(u.to.x - u.from.x, u.to.z - u.from.z);
+    }
   }
 
   tick(time, dt) {
@@ -313,6 +359,7 @@ export class Board {
       u.wl.rotation.x = -Math.PI / 2 + f;
       u.wr.rotation.x = Math.PI / 2 - f;
     }
+    this.walkPeople(g, dt);
     this.water.uniforms.uTime.value = time;
   }
 
