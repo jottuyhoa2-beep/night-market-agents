@@ -35,9 +35,7 @@ export function relative(dueAt, now = Date.now()) {
   return diff >= 0 ? `due in ${span}` : `${span} overdue`;
 }
 
-export function shortDate(ms) {
-  return new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-}
+export { shortDate } from './dates';
 
 export const isActive = (p) => p.status === 'open' || p.status === 'late';
 

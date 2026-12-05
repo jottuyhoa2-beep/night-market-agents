@@ -248,3 +248,43 @@ test("backfill ignores the app's own comments and removes promises made from the
   assert.equal(all.count, 1, JSON.stringify(all.promises));
   assert.equal(all.promises[0].ownerAccountId, 'u1');
 });
+test('promises remember the promiser time zone; rescan fills it in for old records', async () => {
+  addIssue('70', 'TZ-1');
+  addComment('70', 'c8', 'u2', 'I will ship the export fix by Thursday.', NOW - 3600000);
+  await app.onComment({ issue: { id: '70' }, comment: { id: 'c8' } });
+  const [p] = [...rows.values()].filter((r) => r.issueId === '70');
+  assert.equal(p.tz, 'Europe/Berlin');
+  // Simulate a record saved before tz existed
+  rows.set(p.id, { ...p, tz: undefined });
+  await app.actionScanProject({ projectKey: 'TZ' }, { principal: { accountId: 'u2' } });
+  assert.equal(rows.get(p.id).tz, 'Europe/Berlin');
+});
+test('rescan re-derives untouched promises after a time-zone change, but leaves moved ones alone', async () => {
+  addIssue('80', 'TZB-1');
+  addComment('80', 'c9', 'u1', 'I will send the draft by Thursday.', NOW - 3600000);
+  addComment('80', 'c10', 'u1', 'I will review the copy by Friday.', NOW - 3600000);
+  jiraState.users.u1.timeZone = 'America/New_York';
+  await app.actionScanProject({ projectKey: 'TZB' }, { principal: { accountId: 'u1' } });
+  const byComment = (cid) => [...rows.values()].find((r) => r.commentId === cid && !r.renegotiatedFrom);
+  const before = byComment('c9').dueAt;
+  // c10 gets moved by its owner, so it must not be re-derived later
+  await app.actionRenegotiate({ promiseId: byComment('c10').id, newDueDate: 'in 3 weeks' }, { principal: { accountId: 'u1' } });
+  const movedDue = byComment('c10').dueAt;
+  jiraState.users.u1.timeZone = 'Asia/Taipei';
+  await app.actionScanProject({ projectKey: 'TZB' }, { principal: { accountId: 'u1' } });
+  assert.equal(byComment('c9').tz, 'Asia/Taipei');
+  assert.equal(before - byComment('c9').dueAt, 13 * 3600000, 'end of Thursday moves 13h earlier from New York to Taipei');
+  assert.equal(byComment('c10').dueAt, movedDue);
+  assert.equal(byComment('c10').status, 'renegotiated');
+});
+
+test('deleting a comment removes all promises made in it, including moved ones', async () => {
+  addIssue('90', 'DEL-1');
+  addComment('90', 'c11', 'u1', 'I will fix the footer by Friday.', NOW - 3600000);
+  await app.onComment({ issue: { id: '90' }, comment: { id: 'c11' } });
+  const p = [...rows.values()].find((r) => r.commentId === 'c11');
+  await app.actionRenegotiate({ promiseId: p.id, newDueDate: 'in 3 weeks' }, { principal: { accountId: 'u1' } });
+  assert.equal([...rows.values()].filter((r) => r.commentId === 'c11').length, 2);
+  await app.onCommentDeleted({ issue: { id: '90' }, comment: { id: 'c11' } });
+  assert.equal([...rows.values()].filter((r) => r.commentId === 'c11').length, 0);
+});

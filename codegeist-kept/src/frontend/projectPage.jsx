@@ -60,7 +60,7 @@ const rowsOf = (list) =>
         key: p.dueAt,
         content: (
           <Stack space="space.0">
-            <Text>{shortDate(p.dueAt)}</Text>
+            <Text>{shortDate(p.dueAt, p.tz)}</Text>
             {isActive(p) ? (
               <Text size="small" color={p.status === 'late' ? 'color.text.danger' : 'color.text.subtle'}>
                 {relative(p.dueAt)}

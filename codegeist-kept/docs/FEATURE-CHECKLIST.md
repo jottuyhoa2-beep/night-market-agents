@@ -13,3 +13,5 @@ Run before every deploy/release:
 - [ ] Deleting a promise comment removes its promise from the panel and Promise board.
 - [ ] Backfill/rescan never records promises from the app's own comments (heads-ups, renegotiation notes); the pile-up banner never names "Kept".
 - [ ] Type quickly into every UI Kit text field (Move date, Reason) on the real site; no characters are lost. Prefer uncontrolled Textfields.
+- [ ] A promise "by Thursday" shows Thursday in the panel and the board for every viewer, whatever their browser time zone (date is shown in the promiser's zone).
+- [ ] After changing a user's profile time zone, "Rescan" updates untouched promises; moved/settled ones keep their dates.

@@ -34,6 +34,8 @@ export async function ingestComment(issue, comment) {
       ...ref,
       commentId: String(comment.id),
       authorId,
+      // The promiser's own time zone, so 'Thursday' is shown as their Thursday to every viewer.
+      tz: author?.timeZone || undefined,
       ownerId: ownerFromSentence(f.sentence, mentions) || authorId,
       sentence: f.sentence,
       when: f.when,
@@ -47,10 +49,40 @@ export async function ingestComment(issue, comment) {
     };
     p.status = evaluate(p, { issueDone: jira.isDone(issue), doneAt: jira.doneAt(issue) });
     if (await store.createPromise(p)) fresh.push(p);
+    else await rederive(p);
   }
   return fresh;
 }
 
+/** True when nobody has acted on the promise yet (no move, no manual settle), so its dates may be re-derived. */
+export function isPristine(p) {
+  if (p.renegotiatedFrom || p.supersededBy) return false;
+  return !(p.history || []).some((h) => h.by || /^(Moved|Renegotiated|Marked|Recorded)/.test(h.note || ''));
+}
+
+/**
+ * A rescan re-reads a comment that is already stored. If nobody has acted on that promise,
+ * refresh what was derived from the text (due date, time zone, hedging), e.g. after the
+ * author fixes their profile time zone or the detector improves. Touched promises stay as they are.
+ */
+async function rederive(p) {
+  const existing = await store.getPromise(p.id);
+  if (!existing || !isPristine(existing)) return;
+  const same = existing.dueAt === p.dueAt && existing.tz === p.tz && existing.hedged === p.hedged && existing.status === p.status;
+  if (same) return;
+  const settled = p.status === STATUS.KEPT || p.status === STATUS.KEPT_LATE;
+  await store.savePromise({
+    ...existing,
+    tz: p.tz,
+    when: p.when,
+    dueAt: p.dueAt,
+    hedged: p.hedged,
+    confidence: p.confidence,
+    status: p.status,
+    autoSettled: settled ? true : existing.autoSettled,
+    reminded: existing.dueAt === p.dueAt ? existing.reminded : false,
+  });
+}
 export const isAppComment = (comment) => comment?.author?.accountType === 'app';
 
 /**
@@ -246,6 +278,7 @@ export async function recordPromise(issueKey, text, actorId) {
     commentId: '',
     authorId: actorId,
     ownerId: actorId,
+    tz: user?.timeZone || undefined,
     sentence: text.slice(0, 240),
     when: hit.when,
     dueAt: hit.dueAt,

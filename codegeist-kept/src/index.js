@@ -36,7 +36,7 @@ export async function onIssueUpdated(event) {
   }
 }
 
-/** avi:jira:deleted:comment — a deleted comment takes its open promises with it. */
+/** avi:jira:deleted:comment — a deleted comment takes its promises with it. */
 export async function onCommentDeleted(event) {
   try {
     const issueId = String(event.issue?.id || '');
@@ -44,7 +44,8 @@ export async function onCommentDeleted(event) {
     if (!issueId || !commentId) return;
     const promises = await store.byIssue(issueId);
     for (const p of promises) {
-      if (p.commentId === commentId && p.status === STATUS.OPEN) await store.deletePromise(p.id);
+      // A deleted comment takes every promise made in it (and their follow-ups) with it.
+      if (p.commentId === commentId) await store.deletePromise(p.id);
     }
   } catch (e) {
     console.error('onCommentDeleted failed', e.message);

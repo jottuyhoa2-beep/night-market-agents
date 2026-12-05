@@ -49,6 +49,8 @@ app:
             type: string
           renegotiatedFrom:
             type: string
+          tz:
+            type: string
           history:
             type: any
         indexes:
@@ -115,6 +117,8 @@ app:
           supersededBy:
             type: string
           renegotiatedFrom:
+            type: string
+          tz:
             type: string
           history:
             type: any

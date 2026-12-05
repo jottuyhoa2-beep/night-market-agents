@@ -73,7 +73,7 @@ const PromiseCard = ({ p, me, onChanged }) => {
           <Row>
             <StatusLozenge status={p.status} />
             <Text size="small" color="color.text.subtle">
-              {shortDate(p.dueAt)}
+              {shortDate(p.dueAt, p.tz)}
               {isActive(p) ? ` · ${relative(p.dueAt)}` : ''}
             </Text>
           </Row>

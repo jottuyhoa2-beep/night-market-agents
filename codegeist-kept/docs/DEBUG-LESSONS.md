@@ -39,3 +39,12 @@
 - **Fix:** Textfields are uncontrolled (no `value`), `onChange` still stores the value (`src/frontend/issuePanel.jsx`).
 - **Regression check:** FEATURE-CHECKLIST item: type quickly into every UI Kit text field on the real site.
 - **Deploy:** production 2.2.0, development 2.7.0. Verified: both fields kept the full text and the move posted the note.
+
+## 2026-12-06 ¡X "by Thursday" shown as Friday; rescans never fixed old dates
+
+- **Symptom:** "I'll ship the export fix by Thursday." showed "Fri, Dec 11"; "by Friday" showed "Sat, Dec 5". After the account's profile time zone was corrected to Asia/Taipei, a rescan still showed the old dates.
+- **Root cause:** (1) The due moment is end-of-day in the commenter's profile zone (it was America/New_York), but the UI formatted it in the viewer's browser zone (Asia/Taipei), so the day shifted. (2) A rescan skipped any comment already stored (`FAIL_IF_EXISTS`), so derived fields were frozen forever.
+- **Why tests missed it:** All flow tests format nothing and compare raw timestamps; the frontend date helper had no test; nothing re-ran ingestion on an existing record.
+- **Fix:** Each promise stores the promiser's `tz` (new `promises.tz` attribute); `src/frontend/dates.js#shortDate(ms, tz)` formats in that zone. On rescan, `rederive()` refreshes dueAt/tz/hedged/status for promises nobody has touched (`isPristine`: no move, no manual settle); moved or settled-by-hand ones are left alone. Deleting a comment now removes every promise from it (moved ones too), so test/demo comments can be cleaned up.
+- **Regression tests:** `test/dates.test.js` (New York Thursday shows Thu, Taipei shows Fri; bad zone falls back); `test/flow.test.js` "promises remember the promiser time zone¡K", "rescan re-derives untouched promises after a time-zone change¡K", "deleting a comment removes all promises¡K".
+- **Deploy / data:** production 2.4.0, development 2.9.0. Clicked "Rescan last 60 days" on PLAT: Monday¡÷Mon Nov 30, Wednesday¡÷Wed Dec 2, Thursday¡÷Thu Dec 3. Video screenshots retaken.
