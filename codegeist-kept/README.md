@@ -6,6 +6,8 @@ Teams make small promises in Jira comments every day: *"I'll fix this by Friday"
 
 Built on Atlassian Forge for **Codegeist 2026** (category: Apps for Software Teams).
 
+**Demo video (2:36):** https://youtu.be/th1UhSHElJg
+
 ## What it does
 
 - **Automatic promise detection.** A product trigger reads each new comment. A rule-based detector finds commitment phrases and parses the date (chrono-node) in the **commenter's own time zone**. It handles "by Friday", "tomorrow EOD", "next week", "Dec 18" and "3pm today". It skips questions ("can you…?"), past tense, refusals, and code blocks. Soft promises ("probably", "try to") are flagged. A comment that starts with a mention ("@Ana will…") makes Ana the owner.
