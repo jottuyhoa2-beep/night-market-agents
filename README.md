@@ -20,9 +20,11 @@ Lantern Lane is a made-up market. The dishes are real Taiwanese street food; sta
 - **Guide site** (a second origin, GitHub Pages): a map, stall cards and a food-crawl planner. Its agent reads the
   market, asks the stall networks (after a consent card for each), checks hours against Taipei time, keeps a budget and
   adds stops, with the stall's Chinese order line, to the visitor's crawl.
-- **No key needed to try it.** The default router is a free, keyless OpenAI-compatible endpoint
-  (`text.pollinations.ai/openai`), marked `publisher_funded` in the manifest. Visitors can switch to their own provider
-  and key under ⚙ AI model settings; the key stays in the browser and never reaches the stall sites.
+- **Bring your own key.** The manifest's router is Otari (`https://api.otari.ai/api/v1`, model `alibaba/qwen3.8-flash`),
+  the same default as the agentify-website examples. A visitor pastes an Otari, OpenAI, Anthropic, OpenRouter, Gemini or
+  Groq key under ⚙ AI model settings and the runtime picks the provider from the key. The key stays in the browser, goes
+  straight to that provider, and never reaches this site or the stall sites. (Until 2026-12-18 the default was the free
+  keyless Pollinations endpoint; it stopped accepting requests, so it was removed.)
 - **Stalls without an assistant** still appear in the guide with a summary, which shows how a market can adopt agents
   one stall at a time.
 
