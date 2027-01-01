@@ -1,0 +1,9 @@
+{
+  "name": "mending-shelf",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "test": "node --test test/story.test.js" },
+  "dependencies": { "three": "^0.170.0", "@fontsource/fraunces": "^5.0.0", "@fontsource/be-vietnam-pro": "^5.0.0" },
+  "devDependencies": { "esbuild": "^0.24.0" }
+}
