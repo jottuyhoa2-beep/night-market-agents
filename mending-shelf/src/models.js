@@ -69,6 +69,7 @@ function dial(p) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
 // Visible marks, drawn to look like what the text says.
+export const markImg = (mk) => markTex(mk).image.toDataURL();
 function markTex(mk) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); let s = mk.kind.length * 7919 + 13; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const blobs = (cols, n, a, b, al) => { for (let i = 0; i < n; i++) { const d = Math.sqrt(r()) * 104, t = r() * 7; g.globalAlpha = al * (1 - d / 140); g.fillStyle = cols[(r() * cols.length) | 0]; g.beginPath(); g.arc(128 + Math.cos(t) * d, 128 + Math.sin(t) * d * 0.7, a + r() * b, 0, 7); g.fill(); } g.globalAlpha = 1; };
@@ -79,13 +80,14 @@ function markTex(mk) {
   else if (k === 'tea') { g.strokeStyle = 'rgba(70,34,10,.85)'; g.lineWidth = 15; g.beginPath(); g.ellipse(128, 128, 92, 76, 0.2, 0, 7); g.stroke(); blobs(['#4a260c'], 30, 3, 8, 0.5); }
   else if (k === 'grease') { g.strokeStyle = 'rgba(50,38,8,.7)'; g.lineWidth = 24; g.beginPath(); g.ellipse(128, 128, 84, 68, 0, 0, 7); g.stroke(); }
   else if (k === 'ginger') lines('#f3d36a', 16, 8);
-  else if (k === 'flour' || k === 'salt') blobs(k === 'salt' ? ['#fff', '#dff1f2'] : ['#fff8ea', '#f2e6cf'], k === 'salt' ? 90 : 170, 2, k === 'salt' ? 9 : 16, 0.9);
-  else if (k === 'chalk') blobs(['#fff', '#ff9fb4', '#9fd8ff', '#ffe98a'], 100, 5, 17, 0.9);
+  else if (k === 'flour') blobs(['#fff8ea', '#f2e6cf'], 170, 2, 16, 0.9);
+  else if (k === 'salt') for (let i = 0; i < 13; i++) { const d = i ? 78 : 0, a = i / 12 * 6.28, z = i ? 15 + r() * 8 : 34; g.save(); g.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); g.rotate(r() * 3); g.fillStyle = '#eefbff'; g.fillRect(-z, -z, z * 2, z * 2); g.strokeStyle = '#7fb4c4'; g.lineWidth = 5; g.strokeRect(-z, -z, z * 2, z * 2); g.restore(); }
+  else if (k === 'chalk') ['#ff8fa8', '#ffe98a', '#8fd0ff'].forEach((c, i) => { g.strokeStyle = c; g.lineWidth = 30; g.lineCap = 'round'; g.beginPath(); g.moveTo(54, 74 + i * 50); g.quadraticCurveTo(120, 44 + i * 50, 202, 76 + i * 50); g.stroke(); });
   else if (k === 'rust') { blobs(['#8a3d14', '#5e260c', '#b3602a'], 170, 4, 16, 0.9); }
   else if (k === 'wax') { g.fillStyle = '#f4ead0'; for (let i = 0; i < 5; i++) { const x = 50 + i * 38, h = 50 + r() * 110; g.beginPath(); g.roundRect(x, 50, 27, h, 14); g.fill(); } g.fillRect(50, 46, 180, 26); }
   else if (k === 'rope') { lines('#e6d4a6', 9, 13); lines('#a98f5b', 9, 3); }
   else if (k === 'wire') { g.strokeStyle = '#f0995a'; g.lineWidth = 15; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(80 + i * 48, 128, 25, 66, 0.3, 0, 7); g.stroke(); } }
-  else if (k === 'ash') blobs(['#8d8a86', '#c9c4bc', '#5f5b57'], 160, 2, 12, 0.85);
+  else if (k === 'ash') { g.lineCap = 'round'; for (const x of [-42, 0, 42]) { g.strokeStyle = '#a5322b'; g.lineWidth = 11; g.beginPath(); g.moveTo(128 + x * 0.4, 190); g.lineTo(128 + x, 62); g.stroke(); g.fillStyle = '#ffb04a'; g.beginPath(); g.arc(128 + x, 58, 11, 0, 7); g.fill(); } g.fillStyle = '#c9c4bc'; g.beginPath(); g.ellipse(128, 196, 78, 22, 0, 0, 7); g.fill(); }
   else if (k === 'mud') blobs(['#4a3220', '#6a4a30'], 80, 5, 20, 0.95);
   else if (k === 'scrap') { g.fillStyle = '#e02f26'; g.beginPath(); g.moveTo(50, 60); g.lineTo(205, 78); g.lineTo(188, 196); g.lineTo(120, 176); g.lineTo(66, 205); g.fill(); g.fillStyle = '#f6c95a'; g.font = '110px serif'; g.textAlign = 'center'; g.fillText('福', 126, 168); }
   else if (k === 'star') { g.fillStyle = '#ffcf3f'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, d = i % 2 ? 42 : 100; g.lineTo(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); } g.fill(); }
@@ -103,13 +105,13 @@ export function buildPart(ch, part) {
   const { g, h, spots } = FAMILY[ch.id][part.slot](part.paint, part);
   const root = new T.Group(); root.add(g); root.userData = { part, h, marks: [], glow: g.userData.glow };
   (part.marks || []).forEach((mk, i) => {
-    const [pos, n, size] = spots[i], N = new T.Vector3(...n).normalize(), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), N);
+    const [pos, n, size] = spots[part.marks.length === 1 ? spots.length - 1 : i], N = new T.Vector3(...n).normalize(), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), N);
     if (N.z < -0.999) q.setFromEuler(new T.Euler(0, Math.PI, 0));
     else { const m = new T.Matrix4().lookAt(N, new T.Vector3(), new T.Vector3(0, 1, 0)); q.setFromRotationMatrix(m); }
     const d = new T.Mesh(new T.PlaneGeometry(size, size), new T.MeshStandardMaterial({ map: markTex(mk), transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
     d.position.set(...pos).addScaledVector(N, 0.035); d.quaternion.copy(q);
     const o = new T.Mesh(new T.PlaneGeometry(size * 1.5, size * 1.5), new T.MeshBasicMaterial({ map: ring(), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); o.position.z = 0.012; o.visible = false; d.add(o);
-    g.add(d); root.userData.marks.push({ mesh: d, ring: o, key: part.id + i, data: mk });
+    g.add(d); root.userData.marks.push({ mesh: d, ring: o, n: N.clone(), key: part.id + i, data: mk });
   });
   return root;
 }
