@@ -3,6 +3,7 @@ import { W, H, idx } from './core/sim.js';
 import { VS, MARGIN, makeTerrain, makeFarLand, makeWater, cellWorld, sampleField, outsideElevation } from './world.js';
 import * as M from './models.js';
 
+const TREE = [0.0, 0.5, 0.76, 1.05]; // tree size at each stage
 
 // Everything the player sees of the delta, kept in sync with the simulation.
 export class Board {
@@ -22,8 +23,8 @@ export class Board {
     const N = W * H * 3 + 400;
     this.trees = {
       wood: new THREE.InstancedMesh(geo.wood, M.MAT.bark, N),
-      crown: new THREE.InstancedMesh(geo.crown, M.MAT.leaf, N),
-      seed: new THREE.InstancedMesh(geo.seedling, M.MAT.leaf, N),
+      crown: new THREE.InstancedMesh(geo.crown, M.MAT.crown, N),
+      seed: new THREE.InstancedMesh(geo.seedling, M.MAT.seedling, N),
     };
     for (const m of Object.values(this.trees)) { m.castShadow = true; m.receiveShadow = true; m.count = 0; world.scene.add(m); }
     this.treeAnim = new Map(); // cell -> displayed scale, for growth tweening
@@ -33,6 +34,7 @@ export class Board {
     this.birds = [];
     this.selection = this.makeSelection();
     this.risk = this.makeRiskLayer();
+    this.marks = this.makeMarks();
   }
 
   makeSelection() {
@@ -61,8 +63,28 @@ export class Board {
     return { group, cells };
   }
 
-  groundY(i) {
-    return this.g.cells[i].e * VS;
+  // thin frames on the ground: where the chosen tool can go, or every pond, and so on
+  makeMarks() {
+    const geo = new THREE.RingGeometry(0.56, 0.64, 4, 1);
+    geo.rotateZ(Math.PI / 4); geo.rotateX(-Math.PI / 2);
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false }), W * H);
+    m.renderOrder = 8; m.count = 0; m.frustumCulled = false;
+    this.world.scene.add(m);
+    return m;
+  }
+
+  showMarks(list, color = 0xd8ffb0, opacity = 0.4) {
+    const d = new THREE.Object3D();
+    list.forEach((i, n) => {
+      const c = this.g.cells[i], b = cellWorld(i % W, Math.floor(i / W));
+      d.position.set(b.x, Math.max(c.e, this.g.sea) * VS + 0.05, b.z);
+      d.updateMatrix();
+      this.marks.setMatrixAt(n, d.matrix);
+    });
+    this.marks.count = list.length;
+    this.marks.instanceMatrix.needsUpdate = true;
+    this.marks.material.color.set(color);
+    this.marks.material.opacity = opacity;
   }
 
   // Full sync with game state g.
@@ -142,7 +164,8 @@ export class Board {
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
       const i = idx(x, z);
       const c = g.cells[i];
-      const sig = c.k + (c.k === 'dike' ? c.h.toFixed(1) : '') + (c.k === 'pond' ? (c.sick ? 's' : 'ok') : '') + (c.k === 'rice' ? (c.salt ? 's' : 'ok') : '') + (c.k === 'house' ? c.dmg : '') + (c.k === 'mixed' ? g.season % 2 : '') + (c.k === 'sluice' ? g.sea.toFixed(1) : '');
+      const wet = g.season % 2;
+      const sig = [c.k, ...({ dike: [c.h.toFixed(1)], pond: [!!c.sick], rice: [!!c.salt, wet], house: [c.dmg], mixed: [wet], sluice: [g.sea.toFixed(1)], oyster: [(g.sea - c.e).toFixed(1)] }[c.k] || [])].join();
       const base = cellWorld(x, z);
       const y = c.e * VS;
       if (this.cellSig[i] === sig && this.cellObj[i]) { this.cellObj[i].position.y = this.cellObj[i].userData.yOff + y; continue; }
@@ -150,19 +173,16 @@ export class Board {
       this.cellSig[i] = sig;
       let o = null;
       const rnd = seeded(i * 31 + 7);
-      if (c.k === 'house') { o = M.makeHouse(rnd); o.rotation.y = (rnd() - 0.5) * 0.5; if (c.dmg) o.rotation.z = 0.08; }
-      else if (c.k === 'hall') { o = M.makeHall(); o.rotation.y = (rnd() - 0.5) * 0.3; }
-      else if (c.k === 'oyster') o = M.makeOyster(rnd);
-      else if (c.k === 'pond') { o = M.makePond(); if (c.sick) o.userData.water.material = M.MAT.pondSick; }
-      else if (c.k === 'dike') o = M.makeDike(c.h * VS);
-      else if (c.k === 'sluice') o = M.makeSluice(Math.max(0.3, (g.sea + 1.3 - c.e) * VS));
-      else if (c.k === 'mixed') o = M.makeMixed(this.riceGeo, g.season % 2 === 1);
-      else if (c.k === 'rice') {
-        o = new THREE.Mesh(this.riceGeo, c.salt ? M.MAT.riceSalt : g.season % 2 ? M.MAT.rice : M.MAT.riceGold);
-        o.castShadow = true;
-      }
+      if (c.k === 'house') { o = M.makeHouse(rnd, c.dmg); o.rotation.y = (rnd() - 0.5) * 0.4; if (c.dmg) o.rotation.z = 0.09; }
+      else if (c.k === 'hall') o = M.makeHall();
+      else if (c.k === 'oyster') o = M.makeOyster(rnd, Math.max(0.1, (g.sea - c.e) * VS));
+      else if (c.k === 'pond') o = M.makePond(c.sick);
+      else if (c.k === 'dike') o = M.makeDike(c.h * VS, c.h < 1.5);
+      else if (c.k === 'sluice') o = M.makeSluice(Math.max(0.3, (g.sea + 0.5 - c.e) * VS));
+      else if (c.k === 'mixed') o = M.makeMixed(!!wet);
+      else if (c.k === 'rice') o = M.makeRice(this.riceGeo, c.salt ? 'salt' : wet ? 'wet' : 'dry');
       if (!o) continue;
-      o.userData.yOff = c.k === 'pond' ? -0.04 : 0;
+      o.userData.yOff = 0;
       o.position.set(base.x, y + o.userData.yOff, base.z);
       if (animate) { o.scale.setScalar(0.01); o.userData.grow = 0; }
       o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
@@ -180,31 +200,28 @@ export class Board {
       const i = idx(x, z);
       const c = g.cells[i];
       if (c.k !== 'mangrove') { this.treeAnim.delete(i); continue; }
-      const target = [0.0, 0.45, 0.72, 1.0][c.s];
-      if (!this.treeAnim.has(i)) this.treeAnim.set(i, animate ? 0 : target);
+      if (!this.treeAnim.has(i)) this.treeAnim.set(i, animate ? 0 : TREE[c.s]);
+      const grown = this.treeAnim.get(i);
       const rnd = seeded(i * 97 + 3);
       const base = cellWorld(x, z);
-      const count = c.s === 0 ? 3 : 3 + (c.s >= 2 ? 1 : 0);
+      const count = 3 + (c.s >= 2 ? 1 : 0);
       for (let k = 0; k < count; k++) {
         const ox = (rnd() - 0.5) * 0.7, oz = (rnd() - 0.5) * 0.7;
         const ry = rnd() * 6.28;
         const sv = 0.75 + rnd() * 0.4;
-        const gy = sampleField(this.elev, base.x + ox, base.z + oz, outsideElevation) * VS;
+        const hue = rnd(), light = rnd();
+        // keep the plants showing above the water they stand in
+        const gy = Math.max(sampleField(this.elev, base.x + ox, base.z + oz, outsideElevation) * VS, g.sea * VS - (c.s ? 0.22 * grown : 0.14));
         dummy.position.set(base.x + ox, gy - 0.02, base.z + oz);
-        dummy.rotation.set(0, ry, 0);
-        if (c.s === 0) {
-          dummy.scale.setScalar(sv * 0.9);
-          dummy.updateMatrix();
-          seed.setMatrixAt(ns++, dummy.matrix);
-        } else {
-          dummy.scale.setScalar(sv * target * 0.8);
-          dummy.updateMatrix();
-          wood.setMatrixAt(nw, dummy.matrix);
-          crown.setMatrixAt(nw, dummy.matrix);
-          green.setHSL(0.27 + rnd() * 0.06, 0.45, 0.24 + rnd() * 0.08);
-          crown.setColorAt(nw, green);
-          nw++;
-        }
+        dummy.rotation.set(0, c.s ? ry : (ry - 3.14) * 0.2, 0);
+        dummy.scale.setScalar(c.s ? sv * grown * 0.8 : 0.85 + sv * 0.2);
+        dummy.updateMatrix();
+        if (c.s === 0) { seed.setMatrixAt(ns++, dummy.matrix); continue; }
+        wood.setMatrixAt(nw, dummy.matrix);
+        crown.setMatrixAt(nw, dummy.matrix);
+        // young trees are yellow green, a grown forest is deep green
+        green.setHSL([0, 0.235, 0.27, 0.32][c.s] + hue * 0.03, 0.55, [0, 0.42, 0.34, 0.25][c.s] + light * 0.06);
+        crown.setColorAt(nw++, green);
       }
     }
     wood.count = crown.count = nw;
@@ -331,16 +348,16 @@ export class Board {
         o.scale.setScalar(Math.max(0.01, 1 + Math.sin(p * Math.PI) * 0.15 - (1 - p)));
         if (p >= 1) o.scale.setScalar(1);
       }
-      if (o.userData.wheel) o.userData.wheel.rotation.x += dt * 4;
+      if (o.userData.wheels) for (const w of o.userData.wheels) w.rotation.x += dt * 4;
       if (o.userData.flag) o.userData.flag.rotation.y = Math.sin(time * 3) * 0.2;
     }
     let changed = false;
     for (const [i, s] of this.treeAnim) {
       const c = g.cells[i];
-      const target = [0.0, 0.45, 0.72, 1.0][c.s];
+      const target = TREE[c.s];
       if (Math.abs(s - target) > 0.002) { this.treeAnim.set(i, s + (target - s) * Math.min(1, dt * 2.5)); changed = true; }
     }
-    if (changed) this.updateTreesAnimated(g);
+    if (changed) this.updateTrees(g);
     // boats drift down the river
     const rx = cellWorld(g.river, 0).x;
     this.boats.forEach((b, k) => {
@@ -361,36 +378,6 @@ export class Board {
     }
     this.walkPeople(g, dt);
     this.water.uniforms.uTime.value = time;
-  }
-
-  updateTreesAnimated(g) {
-    const dummy = new THREE.Object3D();
-    let nw = 0;
-    const { wood, crown } = this.trees;
-    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
-      const i = idx(x, z);
-      const c = g.cells[i];
-      if (c.k !== 'mangrove' || c.s === 0) continue;
-      const sc = this.treeAnim.get(i) ?? 1;
-      const rnd = seeded(i * 97 + 3);
-      const base = cellWorld(x, z);
-      const count = 3 + (c.s >= 2 ? 1 : 0);
-      for (let k = 0; k < count; k++) {
-        const ox = (rnd() - 0.5) * 0.7, oz = (rnd() - 0.5) * 0.7;
-        const ry = rnd() * 6.28;
-        const sv = 0.75 + rnd() * 0.4;
-        rnd(); rnd(); // keep the colour draws in step with updateTrees
-        const gy = sampleField(this.elev, base.x + ox, base.z + oz, outsideElevation) * VS;
-        dummy.position.set(base.x + ox, gy - 0.02, base.z + oz);
-        dummy.rotation.set(0, ry, 0);
-        dummy.scale.setScalar(sv * sc * 0.8);
-        dummy.updateMatrix();
-        wood.setMatrixAt(nw, dummy.matrix);
-        crown.setMatrixAt(nw, dummy.matrix);
-        nw++;
-      }
-    }
-    wood.instanceMatrix.needsUpdate = crown.instanceMatrix.needsUpdate = true;
   }
 
   cellAt(ray) {

@@ -6,7 +6,8 @@ The sea rises, the land sinks and the monsoon storms grow taller each year. Over
 
 ## Controls
 
-- Click a cell to use the selected tool. Number keys 1 to 7 pick a tool.
+- Click a cell to use the selected tool. Number keys 1 to 9 pick a tool. Z takes back the last thing you built this season.
+- The map guide (G) shows a picture and a count of everything on the map; point at a name to find it. L turns the map labels on or off.
 - Space ends the season. F shows the flood risk of the coming storm.
 - Right-drag or Q / E turns the camera, the wheel zooms.
 

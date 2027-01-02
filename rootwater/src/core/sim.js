@@ -93,9 +93,9 @@ export function snapshot(g) {
   return { sea: +g.sea.toFixed(3), shore: +(shore / n).toFixed(3), village: +(village / vn).toFixed(3), mature, homes: g.cells.filter((c) => c.k === 'house').length };
 }
 
-export function forecastFor(g) {
-  const wet = (g.season % 2) === 1;
-  const p = g.season / (SEASONS - 1);
+export function forecastFor(g, season = g.season) {
+  const wet = (season % 2) === 1;
+  const p = season / (SEASONS - 1);
   // storms come every wet season and grow; dry seasons bring a king tide
   const k = coastOf(g).storm;
   if (wet) return { kind: 'storm', surge: +((1.0 + p * 1.8) * k).toFixed(2), chance: Math.min(0.95, (0.55 + p * 0.45) * (0.8 + 0.2 * k)) };
@@ -225,6 +225,49 @@ export function saltMap(g, front) {
 
 const nbrs = (x, z) => [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]].filter(([a, b]) => inRange(a, b));
 
+// What one cell earns or costs in a season.
+export function yieldOf(c, wet) {
+  if (c.k === 'rice') return c.salt ? 0 : wet ? 7 : 5;
+  if (c.k === 'mixed') return 5;
+  if (c.k === 'pond') return c.sick ? 0 : Math.max(8, 34 - c.s * 2);
+  if (c.k === 'mangrove') return c.s >= 3 ? 1 : 0;
+  if (c.k === 'oyster') return c.s >= 2 ? 4 : 0;
+  if (c.k === 'house') return -4;
+  if (c.k === 'dike') return -3;
+  if (c.k === 'sluice') return -2;
+  return 0;
+}
+
+export function economy(g, cells = g.cells) {
+  const t = { rice: 0, pond: 0, forest: 0, oyster: 0, houses: 0, mature: 0, halls: 0, dikeCost: 0 };
+  for (const c of cells) {
+    const y = yieldOf(c, isWet(g));
+    if (c.k === 'house') t.houses++;
+    else if (c.k === 'hall') t.halls++;
+    else if (c.k === 'dike' || c.k === 'sluice') t.dikeCost -= y;
+    else if (c.k === 'rice' || c.k === 'mixed') t.rice += y;
+    else if (c.k === 'pond') t.pond += y;
+    else if (c.k === 'oyster') t.oyster += y;
+    else if (c.k === 'mangrove') { t.forest += y; if (c.s >= 3) t.mature++; }
+  }
+  t.tour = t.mature >= 24 ? 14 : t.mature >= 12 ? 7 : 0;
+  t.income = t.rice + t.pond + t.forest + t.oyster + t.tour - t.houses * 4 - t.dikeCost;
+  return t;
+}
+
+// The cells as they will stand when this season is paid out, if no water comes over the land.
+export function nextCells(g) {
+  const salt = saltMap(g, g.forecast && g.forecast.salt);
+  return g.cells.map((c, i) => ({ ...c,
+    s: c.k === 'pond' || c.k === 'oyster' ? c.s + 1 : c.s,
+    salt: c.k === 'rice' && salt[i] ? 2 : Math.max(0, c.salt - 1),
+    sick: Math.max(0, c.sick - 1) }));
+}
+export const expectedIncome = (g) => economy(g, nextCells(g)).income;
+
+// Share of a wave that this cell takes away, 0 to 1.
+export const waveBreak = (g, c) => 1 - transmission(g, c);
+
 // ---------- one season ----------
 export function endSeason(g) {
   const r = g.rand;
@@ -346,21 +389,7 @@ export function endSeason(g) {
   }
 
   // 5. money
-  let rice = 0, pond = 0, forest = 0, oyster = 0, houses = 0, mature = 0, dikeCost = 0, halls = 0;
-  for (const c of g.cells) {
-    if (c.k === 'house') houses++;
-    if (c.k === 'dike') dikeCost += 3;
-    if (c.k === 'sluice') dikeCost += 2;
-    if (c.k === 'mixed') rice += 5;
-    if (c.k === 'hall') halls++;
-    if (c.k === 'rice' && !c.salt) rice += isWet(g) ? 7 : 5;
-    if (c.k === 'pond' && !c.sick) pond += Math.max(8, 34 - c.s * 2);
-    if (c.k === 'mangrove' && c.s >= 3) { mature++; forest += 1; }
-    if (c.k === 'oyster' && c.s >= 2) oyster += 4;
-  }
-  const tour = mature >= 24 ? 14 : mature >= 12 ? 7 : 0;
-  const upkeep = houses * 4 + dikeCost;
-  const income = rice + pond + forest + oyster + tour - upkeep;
+  const { rice, pond, forest, oyster, tour, houses, mature, halls, dikeCost, income } = economy(g);
   g.halls = halls;
   g.money += income;
   rep.income = income;

@@ -254,7 +254,7 @@ export function makeWater(scene) {
         col += uSunCol * pow(max(dot(R, normalize(uSunDir)), 0.0), 12.0) * 0.08;
         // foam along the shore and on surge fronts
         float foam = smoothstep(0.18, 0.0, vDepth) * (0.6 + 0.4 * sin(uTime * 2.0 + q.x * 4.0 + q.y * 3.0));
-        foam += smoothstep(0.2, 1.2, vSurge) * 0.25 * (0.5 + 0.5 * sin(q.x * 6.0 + q.y * 5.0 - uTime * 6.0));
+        foam += smoothstep(0.2, 1.2, vSurge) * 0.25 * pow(0.5 + 0.5 * sin(q.y * 3.2 + uTime * 5.0 + sin(q.x * 1.3 + uTime * 0.7) * 1.4 + sin(q.x * 3.7) * 0.5), 3.0) * (1.5 + 0.5 * n2);
         col = mix(col, vec3(0.75, 0.72, 0.66), clamp(foam, 0.0, 1.0) * 0.5);
         col *= 1.0 - uStorm * 0.35;
         float a = smoothstep(-0.02, 0.12, vDepth) * mix(0.82, 0.95, smoothstep(0.0, 1.5, vDepth));

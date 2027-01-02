@@ -4,35 +4,55 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Rootwater</title>
-  <script type="module" crossorigin src="./assets/index-CpuhE9em.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CfPC1Apf.css">
+  <script type="module" crossorigin src="./assets/index-CwPJUK7d.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-COKuNllu.css">
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <div id="hud" class="hidden">
-  <div id="topbar">
-    <div class="when"><span id="t-season"></span><b id="t-year"></b></div>
-    <div class="chip" title="Money"><i data-icon="coin"></i><b id="t-money"></b></div>
-    <div class="chip" title="Hope: when it falls to zero, families leave"><i data-icon="heart"></i><span class="bar"><span id="t-hope"></span></span></div>
-    <div class="chip" title="Homes"><i data-icon="home"></i><b id="t-homes"></b></div>
-    <div class="chip" title="Grown mangroves"><i data-icon="tree"></i><b id="t-forest"></b></div>
-    <div class="chip" title="Sea level compared with the first year"><i data-icon="wave"></i><b id="t-sea"></b></div>
+  <div id="pins"></div>
+  <div id="left">
+    <div id="topbar">
+      <div class="when"><span id="t-season"></span><b id="t-year"></b></div>
+      <div class="chip" data-tip="<b>Money</b> to build with. The small number is what next season should bring, if no flood does damage."><i data-icon="coin"></i><div><small>Money</small><b id="t-money"></b><em id="d-money"></em></div></div>
+      <div class="chip" data-tip="<b>Hope</b> of the village, 0 to 100. Floods lower it. A community house raises it. At zero, every family leaves."><i data-icon="heart"></i><div><small>Hope</small><span class="bar"><span id="t-hope"></span></span><b id="n-hope"></b><em id="d-hope"></em></div></div>
+      <div class="chip" data-tip="<b>Homes</b> still standing. Lose them all and the game ends. At 60 hope and 60 money, new families come."><i data-icon="home"></i><div><small>Homes</small><b id="t-homes"></b><em id="d-homes"></em></div></div>
+      <div class="chip" data-tip="<b>Grown mangrove patches.</b> At 12 the storks and visitors come back. At 24 you get even more visitors."><i data-icon="tree"></i><div><small>Forest</small><b id="t-forest"></b><em id="d-forest"></em></div></div>
+      <div class="chip" data-tip="<b>Sea level</b> compared with the first year. It never goes down."><i data-icon="wave"></i><div><small>Sea</small><b id="t-sea"></b><em id="d-sea"></em></div></div>
+    </div>
+    <div id="timeline"></div>
+    <div id="tip" class="hidden"></div>
+    <div id="guide" class="hidden">
+      <div class="guide-head" data-tip="Point at a name to find it on the map"><b>Map guide</b><button data-act="guide" aria-label="Close the map guide"><i data-icon="close"></i></button></div>
+      <div id="guide-list"></div>
+    </div>
   </div>
-  <div id="forecast">
-    <div class="fc-title" id="fc-title"></div>
-    <div class="fc-body" id="fc-body"></div>
-    <button id="btn-risk"><i data-icon="eye"></i> Show flood risk <small>F</small></button>
+  <div id="right">
+    <div id="forecast">
+      <div class="fc-title" id="fc-title"></div>
+      <div id="fc-body"></div>
+      <button id="btn-risk"><i data-icon="eye"></i> <span>Show flood risk</span> <small>F</small></button>
+      <div id="risk-key" class="hidden">
+        <span><i style="background:#ff4a3a"></i>Home or crop floods</span><span><i style="background:#3fa0ff"></i>Other land floods</span>
+        <span><i style="background:#ffa21f"></i>Rice spoiled by salt</span><span><i style="background:#e8d27a"></i>Salty ground</span>
+        <span><i style="background:#7dff9a"></i>Stays dry</span><span><i style="background:#cfe4ff"></i>Strong waves</span>
+      </div>
+    </div>
+    <div id="info"></div>
   </div>
-  <div id="tip" class="hidden"></div>
   <div id="toolbar"></div>
   <button id="btn-end"><span>End season</span><small>Space</small></button>
   <div id="side">
-    <button data-act="sound" title="Sound (M)"><i data-icon="sound"></i></button>
-    <button data-act="help" title="How it works (?)"><i data-icon="help"></i></button>
-    <button data-act="menu" title="Menu (Esc)"><i data-icon="menu"></i></button>
+    <button data-act="undo" data-tip="<b>Undo</b> the last thing you built this season (Z)"><i data-icon="undo"></i></button>
+    <button data-act="guide" data-tip="<b>Map guide:</b> what everything looks like (G)"><i data-icon="key"></i></button>
+    <button data-act="labels" data-tip="<b>Map labels</b> on or off (L)"><i data-icon="pin"></i></button>
+    <button data-act="sound" data-tip="<b>Sound</b> on or off (M)"><i data-icon="sound"></i></button>
+    <button data-act="help" data-tip="<b>How it works</b> (H)"><i data-icon="help"></i></button>
+    <button data-act="menu" data-tip="<b>Back to the title</b> (Esc)"><i data-icon="menu"></i></button>
   </div>
   <div id="hover" class="hidden"></div>
+  <div id="uitip" class="hidden"></div>
 </div>
 
 <div id="title" class="screen">
@@ -59,6 +79,10 @@
       <div><h3>Reading the storm</h3><p>The card at the top right tells you what is coming. Press F to see where the next surge would reach: red marks homes and fields that would flood.</p></div>
       <div><h3>Concrete</h3><p>A dike stops waves completely while it is taller than the surge. Its foot is scoured, silt cannot pass it, it costs upkeep, and a storm that overtops it cracks it.</p></div>
     </div>
+    <h3 class="how-h">What you can build</h3>
+    <div id="how-tools"></div>
+    <h3 class="how-h">Keys</h3>
+    <p class="keys"><kbd>1</kbd> to <kbd>9</kbd> choose what to build <kbd>Space</kbd> end the season <kbd>F</kbd> flood risk <kbd>Z</kbd> undo <kbd>G</kbd> map guide <kbd>L</kbd> map labels <kbd>Q</kbd> <kbd>E</kbd> or right-drag to turn, wheel to zoom</p>
   </div>
 </div>
 
