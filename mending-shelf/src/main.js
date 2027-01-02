@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { UI, MARK, INTRO, CHAPTERS, REACT, FINALE, partsIn, isTrue, oddOne } from './story.js';
-import { buildPart, markImg, buildRoom, buildGranny } from './models.js';
+import { loadModels, buildPart, markImg, buildRoom, buildGranny } from './models.js';
 import { startSound, sfx } from './sound.js';
 
 const $ = (id) => document.getElementById(id), store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -155,6 +155,7 @@ $('ok').onclick = closeSheet; $('sheet').onclick = (e) => { if (e.target === $('
 $('noteB').onclick = rules;
 $('ring').onclick = show; $('hint').onclick = hint; $('lang').onclick = () => { L = 1 - L; store.set('ms-lang', L); say(null); closeSheet(); draw(); };
 $('snd').onclick = () => { const m = sfx.mute(); $('snd').setAttribute('aria-pressed', m); $('snd').classList.toggle('off', m); };
+$('start').disabled = true; loadModels().then(() => ($('start').disabled = false));
 $('start').onclick = () => { startSound(); $('intro').hidden = true; openChapter(Math.min(2, (location.search.match(/level=(\d)/)?.[1] || 1) - 1)); };
 
 // ---------- camera and loop ----------

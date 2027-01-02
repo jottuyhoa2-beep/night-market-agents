@@ -1,7 +1,23 @@
 // Stand-in models built in code. Each part may later be replaced by a Tripo GLB with the same
 // joint (radius J, origin at the bottom centre), so the puzzle code never changes.
 import * as T from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 export const J = 0.34;
+// Tripo models, by name (a part id such as "fa"). The build puts assets/models/*.glb in window.GLB.
+const real = {};
+export async function loadModels() {
+  const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = window.GLB || {};
+  await Promise.all(Object.keys(files).map(async (k) => { try { const b = Uint8Array.from(atob(files[k]), (c) => c.charCodeAt(0)); real[k] = (await L.parseAsync(b.buffer, '')).scene; } catch (e) { console.warn('model ' + k + ' did not load, using the stand-in', e); } }));
+}
+// Same box as the stand-in: bottom centre at the origin, full height, and a width that never drifts far from the model's own shape.
+function fitted(name, like, turn = 0) {
+  const src = real[name]; if (!src) return null; const m = src.clone(true), inner = new T.Group(), g = new T.Group(); m.rotation.y += turn; inner.add(m); g.add(inner);
+  const want = new T.Box3().setFromObject(like), W = want.getSize(new T.Vector3()), b = new T.Box3().setFromObject(inner), S = b.getSize(new T.Vector3()), k = W.y / S.y, lim = (x) => Math.max(0.75, Math.min(1.35, x));
+  const sx = k * lim(W.x / (S.x * k)), sz = k * lim(W.z / (S.z * k)), c = b.getCenter(new T.Vector3()); inner.scale.set(sx, k, sz); inner.position.set(-c.x * sx, want.min.y - b.min.y * k, -c.z * sz);
+  m.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material = o.material.clone(); } }); g.updateMatrixWorld(true); return g;
+}
 const cache = {};
 const std = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.08, ...o });
 function paintTex(hex) { // worn enamel
@@ -102,16 +118,21 @@ let ringTex;
 function ring() { if (ringTex) return ringTex; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.strokeStyle = '#ffe9a8'; g.lineWidth = 7; g.shadowColor = '#ffc94d'; g.shadowBlur = 16; g.beginPath(); g.arc(64, 64, 44, 0, 7); g.stroke(); return (ringTex = new T.CanvasTexture(c)); }
 
 export function buildPart(ch, part) {
-  const { g, h, spots } = FAMILY[ch.id][part.slot](part.paint, part);
+  const standIn = FAMILY[ch.id][part.slot](part.paint, part), { h, spots } = standIn, swap = fitted(part.id, standIn.g), g = swap || standIn.g, skins = [];
+  if (swap) swap.traverse((o) => { if (o.isMesh) { skins.push(o); if (ch.id === 'lanterns' && part.slot === 'body') { o.material.emissive = new T.Color('#ffffff'); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.16; g.userData.glow = o.material; } } });
   const root = new T.Group(); root.add(g); root.userData = { part, h, marks: [], glow: g.userData.glow };
   (part.marks || []).forEach((mk, i) => {
-    const [pos, n, size] = spots[part.marks.length === 1 ? spots.length - 1 : i], N = new T.Vector3(...n).normalize(), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), N);
-    if (N.z < -0.999) q.setFromEuler(new T.Euler(0, Math.PI, 0));
-    else { const m = new T.Matrix4().lookAt(N, new T.Vector3(), new T.Vector3(0, 1, 0)); q.setFromRotationMatrix(m); }
-    const d = new T.Mesh(new T.PlaneGeometry(size, size), new T.MeshStandardMaterial({ map: markTex(mk), transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
-    d.position.set(...pos).addScaledVector(N, 0.035); d.quaternion.copy(q);
-    const o = new T.Mesh(new T.PlaneGeometry(size * 1.5, size * 1.5), new T.MeshBasicMaterial({ map: ring(), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); o.position.z = 0.012; o.visible = false; d.add(o);
-    g.add(d); root.userData.marks.push({ mesh: d, ring: o, n: N.clone(), key: part.id + i, data: mk });
+    const [pos, n, size] = spots[part.marks.length === 1 ? spots.length - 1 : i], N = new T.Vector3(...n).normalize(), P = new T.Vector3(...pos);
+    const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(N, new T.Vector3(), new T.Vector3(0, 1, 0)));
+    const mat = new T.MeshStandardMaterial({ map: markTex(mk), transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    let geo = new T.PlaneGeometry(size, size), lift = 0.035;
+    if (skins.length) { // lay the mark onto the real surface
+      const hit = new T.Raycaster(P.clone().addScaledVector(N, 1.5), N.clone().negate()).intersectObjects(skins, false)[0];
+      if (hit) { P.copy(hit.point); const e = new T.Euler().setFromQuaternion(q), d = new DecalGeometry(hit.object, P, e, new T.Vector3(size, size, size * 0.9)); if (d.attributes.position.count) { d.applyMatrix4(new T.Matrix4().compose(P, q, new T.Vector3(1, 1, 1)).invert()); geo = d; lift = 0.004; } }
+    }
+    const d = new T.Mesh(geo, mat); d.position.copy(P).addScaledVector(N, lift); d.quaternion.copy(q);
+    const o = new T.Mesh(new T.PlaneGeometry(size * 1.5, size * 1.5), new T.MeshBasicMaterial({ map: ring(), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); o.position.z = geo.type === 'PlaneGeometry' ? 0.012 : 0.05; o.visible = false; d.add(o);
+    root.add(d); root.userData.marks.push({ mesh: d, ring: o, n: N.clone(), key: part.id + i, data: mk });
   });
   return root;
 }
